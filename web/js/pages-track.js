@@ -18,6 +18,7 @@
     if (c[0] === 'qc_pass') return '<span class="num">' + E(v) + ' / ' + E(r.units_total) + '</span>';
     if (c[0] === 'sn_filled') return '<span class="num">' + E(v) + ' / ' + E(r.units_total) + '</span>';
     if (c[0] === 'shipped' || c[0] === 'received') return '<span class="num">' + E(v) + '</span>';
+    if (c[0] === 'notes' && String(v).length > 70) return '<span title="' + E(v) + '">' + E(String(v).slice(0, 70)) + '…</span>';
     return E(c[2] ? c[2](v) : v);
   }
 
