@@ -1,0 +1,26 @@
+# API
+
+Satu pintu: `apiDispatch(json)` (GAS `google.script.run`) atau `POST /exec` dengan body `text/plain` berisi JSON (PWA).
+
+Request: `{ "action": "modul.aksi", "payload": {}, "token": "<token sesi>" }`
+Response sukses: `{ "success": true, "data": {}, "message": "Operation successful" }`
+Response gagal: `{ "success": false, "error": { "code": "...", "message": "..." } }`
+
+Kode error: `VALIDATION_ERROR`, `DUPLICATE`, `NOT_FOUND`, `INVALID_STATE`, `UNAUTHENTICATED`, `FORBIDDEN`, `INVALID_CREDENTIALS`, `LOCKED`, `BUSY`, `NOT_INITIALIZED`, `INTERNAL_ERROR`.
+
+## Aksi tersedia
+
+| Aksi | Hak akses | Keterangan |
+|------|-----------|------------|
+| `auth.login` | terbuka | `{email, password}` -> `{token, user}` |
+| `auth.logout`, `auth.changePassword` | login | |
+| `system.getCurrentUser`, `system.getStatus` | semua role | |
+| `system.initialize`, `system.getConfiguration` | SUPER_ADMIN | |
+| `master.list/get` | semua role | `{entity: category|product|customer|vendor|pic, q, page, pageSize, activeOnly}` |
+| `master.create/update` | ADMIN_HDE, SUPER_ADMIN | `{entity, id, data}` |
+| `order.list`, `order.getDetail` | semua role | filter: `q, status, customer_id, priority, from, to, sort, dir, page` |
+| `order.create/update/addItem/updateItem/updateStatus` | ADMIN_HDE, SUPER_ADMIN | pembatalan memakai `updateStatus` dengan `status: CANCELLED` dan `reason` |
+| `unit.list`, `unit.getHistory` | semua role | |
+| `unit.generate`, `unit.updateSerial` | ADMIN_HDE, SUPER_ADMIN | |
+
+Nilai default yang belum ditetapkan bisnis (daftar prioritas, batas 1000 unit per item, format SN 3-64 karakter) ada di `src/Rules.js`.

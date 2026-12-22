@@ -105,6 +105,41 @@ var Db = (function () {
     }
   }
 
+  /** Many rows in one write. Checks pk uniqueness and foreign keys against data read once. */
+  function insertManyRaw(name, objs) {
+    if (!objs.length) return [];
+    var t = schemaOf(name), sh = sheet(name);
+    var pkSeen = {};
+    list(name).forEach(function (r) { pkSeen[String(r[t.pk])] = true; });
+    var fkSets = {};
+    t.fks.forEach(function (fk) {
+      if (!fkSets[fk[1]]) { fkSets[fk[1]] = {}; var rt = schemaOf(fk[1]); list(fk[1]).forEach(function (r) { fkSets[fk[1]][String(r[rt.pk])] = true; }); }
+    });
+    var recs = objs.map(function (obj) {
+      var rec = {};
+      t.columns.forEach(function (c) { rec[c] = obj[c] == null ? '' : obj[c]; });
+      if (!rec[t.pk]) rec[t.pk] = newId(name.replace(/^[A-Z]_/, '').toUpperCase().slice(0, 6));
+      if (pkSeen[String(rec[t.pk])]) throw new AppError('DUPLICATE', 'ID sudah ada: ' + rec[t.pk]);
+      pkSeen[String(rec[t.pk])] = true;
+      t.fks.forEach(function (fk) {
+        var v = rec[fk[0]];
+        if (v !== '' && !fkSets[fk[1]][String(v)] && !(fk[1] === name && pkSeen[String(v)])) {
+          throw new AppError('VALIDATION_ERROR', 'Referensi tidak valid: ' + fk[0] + ' = ' + v);
+        }
+      });
+      return rec;
+    });
+    sh.getRange(sh.getLastRow() + 1, 1, recs.length, t.columns.length).setValues(recs.map(function (r) { return t.columns.map(function (c) { return r[c]; }); }));
+    return recs;
+  }
+
+  /** Run fn under the script lock with raw (non-locking) operations, so check-then-write is atomic. */
+  function tx(fn) {
+    return withLock(function () {
+      return fn({ list: list, find: find, insert: insertRaw, insertMany: insertManyRaw, update: updateRaw });
+    });
+  }
+
   // The script lock is not reentrant, so only the public wrappers take it.
   function insert(name, obj) { return withLock(function () { return insertRaw(name, obj); }); }
   function update(name, id, patch) { return withLock(function () { return updateRaw(name, id, patch); }); }
@@ -119,17 +154,28 @@ var Db = (function () {
     });
   }
 
-  return { list: list, find: find, insert: insert, update: update, upsert: upsert, schemaOf: schemaOf, spreadsheet: spreadsheet, sheet: sheet };
+  return { list: list, find: find, insert: insert, insertMany: function (n, o) { return withLock(function () { return insertManyRaw(n, o); }); }, update: update, upsert: upsert, tx: tx, schemaOf: schemaOf, spreadsheet: spreadsheet, sheet: sheet };
 })();
 
 /** Append-only audit trail. Never throws into the caller's transaction. */
+function auditEntry(refType, refId, action, field, oldV, newV, description, actor) {
+  return {
+    activity_id: newId('ACT'), reference_type: refType, reference_id: refId, activity_action: action,
+    field_name: field || '', old_value: oldV == null ? '' : String(oldV), new_value: newV == null ? '' : String(newV),
+    activity_description: description || '', actor: actor || 'system', timestamp: nowIso()
+  };
+}
+
+/** One audit entry per changed field. Use inside Db.tx via tx.insertMany('T_Activity_Log', ...). */
+function auditDiff(refType, refId, before, after, fields, actor, description) {
+  return fields.filter(function (f) { return String(before[f]) !== String(after[f]); }).map(function (f) {
+    return auditEntry(refType, refId, 'UPDATE', f, before[f], after[f], description, actor);
+  });
+}
+
 function auditLog(refType, refId, action, field, oldV, newV, description, actor) {
   try {
-    Db.insert('T_Activity_Log', {
-      activity_id: newId('ACT'), reference_type: refType, reference_id: refId, activity_action: action,
-      field_name: field || '', old_value: oldV == null ? '' : String(oldV), new_value: newV == null ? '' : String(newV),
-      activity_description: description || '', actor: actor || 'system', timestamp: nowIso()
-    });
+    Db.insert('T_Activity_Log', auditEntry(refType, refId, action, field, oldV, newV, description, actor));
   } catch (e) {
     console.error('auditLog failed: ' + e.message);
   }

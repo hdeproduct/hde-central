@@ -9,7 +9,8 @@
   ];
   var root = document.getElementById('app');
 
-  function route() { return (location.hash || '#/dashboard').replace(/^#\//, '').split('?')[0] || 'dashboard'; }
+  function parts() { return (location.hash || '#/dashboard').replace(/^#\//, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent); }
+  function route() { return parts()[0] || 'dashboard'; }
 
   function renderLogin(msg) {
     root.innerHTML = '<main class="login"><form class="card" id="loginForm" novalidate>' +
@@ -48,7 +49,7 @@
       H.api('auth.logout').catch(function () {}).then(function () { H.token.clear(); H.session = null; renderLogin(); });
     };
     var page = H.pages[r] || H.pages._soon;
-    page(document.getElementById('content'), r, NAV);
+    page(document.getElementById('content'), r, NAV, parts().slice(1));
   }
 
   function start() {

@@ -37,3 +37,11 @@ function requireFields(obj, fields) {
     }
   });
 }
+
+/** Sequential counter. Call inside Db.tx so the read-increment-write is atomic. */
+function nextCounter(tx, key) {
+  var c = tx.find('S_Counter', key), n = c ? Number(c.counter_value) + 1 : 1;
+  if (c) tx.update('S_Counter', key, { counter_value: n, updated_at: nowIso() });
+  else tx.insert('S_Counter', { counter_key: key, counter_value: n, updated_at: nowIso() });
+  return n;
+}
