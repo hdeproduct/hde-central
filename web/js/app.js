@@ -11,7 +11,14 @@
     { group: 'Data', id: 'master', label: 'Master Data' }, { id: 'reports', label: 'Laporan' },
     { group: 'Administrasi', id: 'users', label: 'Pengguna', roles: ['SUPER_ADMIN'] }, { id: 'setup', label: 'Setup Sistem', roles: ['SUPER_ADMIN'] }
   ];
-  function icon(id) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICONS[id] || '') + '</svg>'; }
+  ICONS.search = '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>';
+  ICONS.logout = '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>';
+  ICONS.menu = '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>';
+  ICONS.close = '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>';
+  ICONS.pin = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>';
+  function icon(id) { return '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[id] || '') + '</svg>'; }
+  var PIN_KEY = 'hde_central_sidebar_pinned', MOBILE_NAV = ['dashboard', 'orders', 'assembly', 'delivery'];
+  function pinned() { try { return localStorage.getItem(PIN_KEY) === '1'; } catch (e) { return false; } }
   var root = document.getElementById('app');
 
   function parts() { return (location.hash || '#/dashboard').replace(/^#\//, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent); }
@@ -24,7 +31,7 @@
       '<div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>' +
       '<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>' +
       '<div class="field"><div class="err" id="loginErr" role="alert"></div></div>' +
-      '<button class="btn primary" id="loginBtn" type="submit" style="width:100%;justify-content:center">Masuk</button></form></main>';
+      '<button class="btn primary btn-block" id="loginBtn" type="submit">Masuk</button><p class="auth-footer">Akses hanya untuk pengguna yang didaftarkan Super Admin.</p></form></main>';
     document.getElementById('loginForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var email = document.getElementById('email').value.trim(), pw = document.getElementById('password').value;
@@ -42,7 +49,7 @@
       '<div class="field"><label for="op">Password saat ini</label><input id="op" type="password" autocomplete="current-password" required></div>' +
       '<div class="field"><label for="np">Password baru</label><input id="np" type="password" autocomplete="new-password" required><small class="muted">Minimal 10 karakter, mengandung huruf dan angka.</small></div>' +
       '<div class="field"><label for="np2">Ulangi password baru</label><input id="np2" type="password" autocomplete="new-password" required></div>' +
-      '<div class="field"><div class="err" id="pwErr" role="alert"></div></div><button class="btn primary" type="submit" style="width:100%;justify-content:center">Simpan password</button></form></main>';
+      '<div class="field"><div class="err" id="pwErr" role="alert"></div></div><button class="btn primary btn-block" type="submit">Simpan password</button></form></main>';
     document.getElementById('pwForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var o = document.getElementById('op').value, n = document.getElementById('np').value, n2 = document.getElementById('np2').value, err = document.getElementById('pwErr'), btn = ev.target.querySelector('.primary');
@@ -56,30 +63,70 @@
 
   function enter() { if (H.session.mustChangePassword) renderChangePassword(); else renderShell(); }
 
-  function renderShell() {
-    var u = H.session, r = route();
-    var cur = NAV.filter(function (n) { return n.id === r; })[0], title = cur ? cur.label : 'HDe Central';
-    var nav = NAV.filter(function (n) { return !n.roles || n.roles.indexOf(u.role) >= 0; }).map(function (n) {
-      return (n.group ? '<div class="nav-section">' + H.esc(n.group) + '</div>' : '') + '<a href="#/' + n.id + '"' + (n.id === r ? ' aria-current="page"' : '') + '>' + icon(n.id) + '<span>' + H.esc(n.label) + '</span></a>';
-    }).join('');
-    root.innerHTML = '<div class="shell" id="shell"><aside class="sidebar" id="sidebar"><div class="sidebar-header"><div class="brand-logo sm">HC</div><div><div class="sidebar-title">HDe Central</div><div class="sidebar-sub">Product &amp; Business Support</div></div></div><nav class="nav" aria-label="Menu utama">' + nav + '</nav>' +
-      '<div class="sidebar-footer"><div class="user-mini"><span class="avatar" aria-hidden="true">' + H.esc((u.fullName || '?').trim().charAt(0).toUpperCase()) + '</span><div class="user-mini-info"><div class="fw-600 truncate">' + H.esc(u.fullName) + '</div><div class="text-xs text-muted">' + H.esc(ROLE_LABEL[u.role] || u.role) + '</div></div></div></div></aside>' +
-      '<div class="scrim" id="scrim"></div><div class="main"><header class="topbar">' +
-      '<div class="topbar-left"><button class="icon-btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-controls="sidebar">&#9776;</button><span class="page-title" id="pageTitle">' + H.esc(title) + '</span></div>' +
-      '<div class="topbar-right"><button class="btn btn-secondary btn-sm" id="logoutBtn">Keluar</button></div></header><main class="content" id="content"></main></div></div>';
-    var shell = document.getElementById('shell');
-    document.getElementById('menuBtn').onclick = function () { shell.classList.toggle('open'); };
-    document.getElementById('scrim').onclick = function () { shell.classList.remove('open'); };
-    document.getElementById('logoutBtn').onclick = function () {
-      H.api('auth.logout').catch(function () {}).then(function () { H.token.clear(); H.session = null; renderLogin(); });
-    };
-    var page = H.pages[r] || H.pages._soon;
-    var content = document.getElementById('content');
-    page(content, r, NAV, parts().slice(1));
-    // The topbar already shows the section title; keep the h1 for screen readers only.
-    var h1 = content.querySelector('.page-head h1');
-    if (h1 && h1.textContent.trim() === title) h1.className = 'sr-only';
+  function visibleNav(u) { return NAV.filter(function (n) { return !n.roles || n.roles.indexOf(u.role) >= 0; }); }
+
+  function navButton(n, r) {
+    return '<a class="nav-item' + (n.id === r ? ' active' : '') + '" href="#/' + n.id + '"' + (n.id === r ? ' aria-current="page"' : '') + ' title="' + H.esc(n.label) + '"><span class="nav-ico">' + icon(n.id) + '</span><span class="nav-lbl">' + H.esc(n.label) + '</span></a>';
   }
+
+  function openMenuSearch() {
+    if (!H.session) return;
+    var m = H.modal('Cari menu', '<input type="search" id="msInput" class="menu-search-input" placeholder="Ketik nama menu…" aria-label="Cari menu" autocomplete="off"><div id="msList" class="menu-search-list"></div>');
+    var input = m.el.querySelector('#msInput'), list = m.el.querySelector('#msList');
+    function fill() {
+      var q = input.value.trim().toLowerCase();
+      var items = visibleNav(H.session).filter(function (n) { return !q || n.label.toLowerCase().indexOf(q) >= 0; });
+      list.innerHTML = items.length ? items.map(function (n) { return navButton(n, '').replace(/ title="[^"]*"/, ''); }).join('') : H.empty('Menu tidak ditemukan', 'Coba kata kunci lain.');
+    }
+    input.oninput = fill; fill();
+    input.onkeydown = function (e) { if (e.key === 'Enter') { var a = list.querySelector('a'); if (a) a.click(); } };
+    list.onclick = function (e) { if (e.target.closest('a')) m.close(); };
+  }
+
+  function renderShell() {
+    var u = H.session, r = route(), items = visibleNav(u), init = H.esc((u.fullName || '?').trim().charAt(0).toUpperCase());
+    var nav = items.map(function (n) { return (n.group ? '<div class="nav-section" aria-hidden="true">' + H.esc(n.group) + '</div>' : '') + navButton(n, r); }).join('');
+    var mob = items.filter(function (n) { return MOBILE_NAV.indexOf(n.id) >= 0; }).map(function (n) {
+      return '<a class="mob-nav-btn' + (n.id === r ? ' active' : '') + '" href="#/' + n.id + '"><span class="mob-nav-ico">' + icon(n.id) + '</span><span class="mob-nav-lbl">' + H.esc(n.label) + '</span></a>';
+    }).join('') + '<button type="button" class="mob-nav-btn" id="mobMenuBtn"><span class="mob-nav-ico">' + icon('menu') + '</span><span class="mob-nav-lbl">Menu</span></button>';
+    root.innerHTML = '<div class="app-shell' + (pinned() ? ' sidebar-pinned' : '') + '" id="shell">' +
+      '<header class="topbar"><div class="topbar-left"><button type="button" class="icon-btn mobile-only" id="menuBtn" aria-label="Buka menu" aria-controls="sidebar">' + icon('menu') + '</button>' +
+      '<div class="topbar-brand"><div class="brand-logo sm">HC</div><span>HDe Central</span></div></div>' +
+      '<div class="topbar-right"><button type="button" class="menu-search-btn" id="searchBtn" aria-label="Cari menu (Ctrl+K)">' + icon('search') + '<span>Cari menu</span><kbd>Ctrl K</kbd></button>' +
+      '<div class="topbar-user"><div class="avatar" aria-hidden="true">' + init + '</div><div class="topbar-user-info"><div class="tu-name truncate">' + H.esc(u.fullName) + '</div><div class="tu-role truncate">' + H.esc(ROLE_LABEL[u.role] || u.role) + '</div></div></div>' +
+      '<button type="button" class="icon-btn logout-btn" id="logoutBtn" aria-label="Keluar" title="Keluar">' + icon('logout') + '</button></div></header>' +
+      '<div class="app-body"><div class="sidebar-backdrop" id="scrim"></div>' +
+      '<aside class="sidebar" id="sidebar"><div class="sidebar-header"><div class="brand-logo sm">HC</div><div><div class="sidebar-title">HDe Central</div><div class="sidebar-sub">Product &amp; Business Support</div></div>' +
+      '<button type="button" class="sidebar-close mobile-only" id="closeBtn" aria-label="Tutup menu">' + icon('close') + '</button></div>' +
+      '<nav class="sidebar-nav" aria-label="Menu utama">' + nav + '</nav>' +
+      '<div class="sidebar-pin"><button type="button" class="nav-item" id="pinBtn" aria-pressed="' + pinned() + '"><span class="nav-ico">' + icon('pin') + '</span><span class="nav-lbl" id="pinLbl">' + (pinned() ? 'Ciutkan menu' : 'Sematkan menu') + '</span></button></div>' +
+      '<div class="sidebar-footer"><div class="user-mini"><div class="avatar" aria-hidden="true">' + init + '</div><div class="user-mini-info"><div class="truncate fw-600">' + H.esc(u.fullName) + '</div><div class="truncate text-xs text-muted">' + H.esc(ROLE_LABEL[u.role] || u.role) + '</div></div></div>' +
+      '<button type="button" class="btn btn-secondary sidebar-logout" id="logoutBtn2">Keluar</button></div></aside>' +
+      '<div class="main-col"><main class="main-content" id="content"></main><nav class="mobile-bottom-nav mobile-only" aria-label="Navigasi cepat">' + mob + '</nav></div></div></div>';
+    var shell = document.getElementById('shell');
+    function drawer(open) { shell.classList.toggle('open', open); }
+    document.getElementById('menuBtn').onclick = function () { drawer(true); };
+    document.getElementById('mobMenuBtn').onclick = function () { drawer(true); };
+    document.getElementById('closeBtn').onclick = function () { drawer(false); };
+    document.getElementById('scrim').onclick = function () { drawer(false); };
+    document.getElementById('sidebar').addEventListener('click', function (e) { if (e.target.closest('a.nav-item')) drawer(false); });
+    document.getElementById('searchBtn').onclick = openMenuSearch;
+    document.getElementById('pinBtn').onclick = function () {
+      var on = !shell.classList.contains('sidebar-pinned');
+      try { localStorage.setItem(PIN_KEY, on ? '1' : '0'); } catch (e) {}
+      shell.classList.toggle('sidebar-pinned', on); this.setAttribute('aria-pressed', on);
+      document.getElementById('pinLbl').textContent = on ? 'Ciutkan menu' : 'Sematkan menu'; this.blur();
+    };
+    function logout() { H.api('auth.logout').catch(function () {}).then(function () { H.token.clear(); H.session = null; renderLogin(); }); }
+    document.getElementById('logoutBtn').onclick = function () { H.confirmBox('Anda akan keluar dari akun ini. Lanjutkan?', 'Keluar').then(function (ok) { if (ok) logout(); }); };
+    document.getElementById('logoutBtn2').onclick = logout;
+    var page = H.pages[r] || H.pages._soon;
+    page(document.getElementById('content'), r, NAV, parts().slice(1));
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k' && H.session && !H.session.mustChangePassword && document.getElementById('shell')) { e.preventDefault(); openMenuSearch(); }
+  });
 
   function start() {
     if (!H.token.get()) { renderLogin(); return; }
