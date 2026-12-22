@@ -18,8 +18,8 @@
   function route() { return parts()[0] || 'dashboard'; }
 
   function renderLogin(msg) {
-    root.innerHTML = '<main class="login"><aside class="login-brand"><div class="brand-mark">HC</div><h2>HDe Central</h2><p>Monitoring order, assembly, QC, pengiriman, dan garansi produk HDe dalam satu tempat.</p></aside><form class="card" id="loginForm" novalidate>' +
-      '<h1>Masuk</h1><p class="sub">Gunakan akun yang diberikan Super Admin.</p>' +
+    root.innerHTML = '<main class="auth-shell"><form class="auth-card" id="loginForm" novalidate>' +
+      '<div class="auth-brand"><div class="brand-logo">HC</div><div><h1>HDe Central</h1><p>Product &amp; Business Support</p></div></div>' +
       (msg ? '<div class="banner warn" role="alert">' + H.esc(msg) + '</div>' : '') +
       '<div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>' +
       '<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>' +
@@ -38,7 +38,7 @@
   }
 
   function renderChangePassword() {
-    root.innerHTML = '<main class="login"><form class="card" id="pwForm" novalidate><h1>Ganti password</h1><p class="sub">Password sementara harus diganti sebelum Anda melanjutkan.</p>' +
+    root.innerHTML = '<main class="auth-shell"><form class="auth-card" id="pwForm" novalidate>' + '<div class="auth-brand"><div class="brand-logo">HC</div><div><h1>Ganti password</h1><p>Password sementara harus diganti sebelum Anda melanjutkan.</p></div></div>' +
       '<div class="field"><label for="op">Password saat ini</label><input id="op" type="password" autocomplete="current-password" required></div>' +
       '<div class="field"><label for="np">Password baru</label><input id="np" type="password" autocomplete="new-password" required><small class="muted">Minimal 10 karakter, mengandung huruf dan angka.</small></div>' +
       '<div class="field"><label for="np2">Ulangi password baru</label><input id="np2" type="password" autocomplete="new-password" required></div>' +
@@ -58,14 +58,15 @@
 
   function renderShell() {
     var u = H.session, r = route();
+    var cur = NAV.filter(function (n) { return n.id === r; })[0], title = cur ? cur.label : 'HDe Central';
     var nav = NAV.filter(function (n) { return !n.roles || n.roles.indexOf(u.role) >= 0; }).map(function (n) {
-      return (n.group ? '<div class="nav-group">' + H.esc(n.group) + '</div>' : '') + '<a href="#/' + n.id + '"' + (n.id === r ? ' aria-current="page"' : '') + '>' + icon(n.id) + '<span>' + H.esc(n.label) + '</span></a>';
+      return (n.group ? '<div class="nav-section">' + H.esc(n.group) + '</div>' : '') + '<a href="#/' + n.id + '"' + (n.id === r ? ' aria-current="page"' : '') + '>' + icon(n.id) + '<span>' + H.esc(n.label) + '</span></a>';
     }).join('');
-    root.innerHTML = '<div class="shell" id="shell"><aside class="sidebar" id="sidebar"><div class="brand"><span class="brand-mark sm">HC</span>HDe Central</div><nav class="nav" aria-label="Menu utama">' + nav + '</nav></aside>' +
+    root.innerHTML = '<div class="shell" id="shell"><aside class="sidebar" id="sidebar"><div class="sidebar-header"><div class="brand-logo sm">HC</div><div><div class="sidebar-title">HDe Central</div><div class="sidebar-sub">Product &amp; Business Support</div></div></div><nav class="nav" aria-label="Menu utama">' + nav + '</nav>' +
+      '<div class="sidebar-footer"><div class="user-mini"><span class="avatar" aria-hidden="true">' + H.esc((u.fullName || '?').trim().charAt(0).toUpperCase()) + '</span><div class="user-mini-info"><div class="fw-600 truncate">' + H.esc(u.fullName) + '</div><div class="text-xs text-muted">' + H.esc(ROLE_LABEL[u.role] || u.role) + '</div></div></div></div></aside>' +
       '<div class="scrim" id="scrim"></div><div class="main"><header class="topbar">' +
-      '<button class="btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-controls="sidebar">Menu</button><div class="grow"></div>' +
-      '<div class="who"><span class="avatar" aria-hidden="true">' + H.esc((u.fullName || '?').trim().charAt(0).toUpperCase()) + '</span><span class="who-t"><strong>' + H.esc(u.fullName) + '</strong><small class="muted">' + H.esc(ROLE_LABEL[u.role] || u.role) + '</small></span></div>' +
-      '<button class="btn" id="logoutBtn">Keluar</button></header><main class="content" id="content"></main></div></div>';
+      '<div class="topbar-left"><button class="icon-btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-controls="sidebar">&#9776;</button><span class="page-title" id="pageTitle">' + H.esc(title) + '</span></div>' +
+      '<div class="topbar-right"><button class="btn btn-secondary btn-sm" id="logoutBtn">Keluar</button></div></header><main class="content" id="content"></main></div></div>';
     var shell = document.getElementById('shell');
     document.getElementById('menuBtn').onclick = function () { shell.classList.toggle('open'); };
     document.getElementById('scrim').onclick = function () { shell.classList.remove('open'); };
@@ -73,7 +74,11 @@
       H.api('auth.logout').catch(function () {}).then(function () { H.token.clear(); H.session = null; renderLogin(); });
     };
     var page = H.pages[r] || H.pages._soon;
-    page(document.getElementById('content'), r, NAV, parts().slice(1));
+    var content = document.getElementById('content');
+    page(content, r, NAV, parts().slice(1));
+    // The topbar already shows the section title; keep the h1 for screen readers only.
+    var h1 = content.querySelector('.page-head h1');
+    if (h1 && h1.textContent.trim() === title) h1.className = 'sr-only';
   }
 
   function start() {

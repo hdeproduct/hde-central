@@ -17,11 +17,11 @@
     }
     H.api('dashboard.summary').then(function (d) {
       var host = document.getElementById('dash'); if (!host) return;
-      var k = d.kpi, cards = [['Order aktif', k.open_orders, 'dari ' + k.total_orders + ' order', 'orders'], ['Unit', k.units, k.delivered_units + ' sudah diterima', 'units'], ['Assembly berjalan', k.assembly_in_progress, '', 'assembly'],
-        ['Menunggu QC', k.qc_pending_units, 'unit selesai rakit', 'qc'], ['Pengiriman aktif', k.deliveries_active, '', 'delivery'], ['Case terbuka', k.open_cases, '', 'aftersales'], ['Garansi aktif', k.active_warranties, '', 'warranty']];
+      var k = d.kpi, cards = [['Order aktif', k.open_orders, 'dari ' + k.total_orders + ' order', 'orders', 'navy'], ['Unit', k.units, k.delivered_units + ' sudah diterima', 'units', 'blue'], ['Assembly berjalan', k.assembly_in_progress, '', 'assembly', 'blue'],
+        ['Menunggu QC', k.qc_pending_units, 'unit selesai rakit', 'qc', k.qc_pending_units ? 'amber' : 'navy'], ['Pengiriman aktif', k.deliveries_active, '', 'delivery', 'blue'], ['Case terbuka', k.open_cases, '', 'aftersales', k.open_cases ? 'amber' : 'navy'], ['Garansi aktif', k.active_warranties, '', 'warranty', 'green']];
       var alerts = d.alerts.filter(function (a) { return a.count > 0; });
       host.innerHTML = '<div class="card"><h2>Perlu perhatian</h2>' + (alerts.length ? '<ul class="alerts">' + alerts.map(function (a) { return '<li><a href="#/' + a.route + '"><strong>' + a.count + '</strong> ' + E(a.label) + '</a></li>'; }).join('') + '</ul>' : '<p class="muted">Tidak ada yang perlu ditindaklanjuti.</p>') + '</div>' +
-        '<div class="kpis">' + cards.map(function (c) { return '<a class="kpi" href="#/' + c[3] + '"><span class="kpi-n">' + c[1] + '</span><span class="kpi-l">' + E(c[0]) + '</span>' + (c[2] ? '<small class="muted">' + E(c[2]) + '</small>' : '') + '</a>'; }).join('') + '</div>' +
+        '<div class="kpis">' + cards.map(function (c) { return '<a class="kpi tone-' + c[4] + '" href="#/' + c[3] + '"><span class="kpi-n">' + c[1] + '</span><span class="kpi-l">' + E(c[0]) + '</span>' + (c[2] ? '<small class="muted">' + E(c[2]) + '</small>' : '') + '</a>'; }).join('') + '</div>' +
         '<div class="grid2">' + dist('Order per status', d.orders_by_status) + dist('Unit per status assembly', d.units_by_assembly) + dist('Unit per status QC', d.units_by_qc) + dist('Unit per status pengiriman', d.units_by_delivery) + dist('Case per status', d.cases_by_status) + '</div>' +
         '<p class="muted">Data per ' + E(H.fmtDate(d.as_of)) + '. Peringatan dihitung dari tanggal target/SLA yang tercatat.</p>';
     }).catch(function (e) {

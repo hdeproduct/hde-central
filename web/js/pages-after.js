@@ -167,7 +167,7 @@
 
   // ================= UNIT DETAIL (timeline) =================
   H.pages.unitDetail = function (el, unitId) {
-    el.innerHTML = '<div class="page-head"><p class="muted"><a href="#/units">← Daftar unit</a></p><h1>' + E(unitId) + '</h1></div><div id="ud" class="card">' + H.skeleton(6) + '</div>';
+    el.innerHTML = '<div class="page-head keep"><p class="muted"><a href="#/units">← Daftar unit</a></p><h1>' + E(unitId) + '</h1></div><div id="ud" class="card">' + H.skeleton(6) + '</div>';
     var tab = 'timeline';
     function render(d) {
       var u = d.unit, host = document.getElementById('ud'); if (!host) return;
