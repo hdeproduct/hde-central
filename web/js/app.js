@@ -1,20 +1,25 @@
 (function (H) {
   var ROLE_LABEL = { SUPER_ADMIN: 'Super Admin', ADMIN_HDE: 'Admin HDe', LEAD_PBS: 'Lead PBS' };
   // Menu visibility is convenience only; the backend enforces every permission.
+  var ICONS = {"dashboard": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/>", "orders": "<path d=\"M6 2h9l5 5v15H6z\"/><path d=\"M14 2v6h6M9 13h7M9 17h7\"/>", "units": "<path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5M12 13v8\"/>", "assembly": "<path d=\"M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z\"/>", "qc": "<path d=\"M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z\"/><path d=\"m9 12 2 2 4-4\"/>", "delivery": "<path d=\"M2 6h12v11H2zM14 10h4l4 3v4h-8\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/>", "aftersales": "<path d=\"M4 13v-1a8 8 0 0 1 16 0v1\"/><path d=\"M4 13h3v5H5a1 1 0 0 1-1-1zM20 13h-3v5h2a1 1 0 0 0 1-1z\"/>", "warranty": "<circle cx=\"12\" cy=\"9\" r=\"6\"/><path d=\"m9 14-2 7 5-3 5 3-2-7\"/>", "master": "<ellipse cx=\"12\" cy=\"5\" rx=\"8\" ry=\"3\"/><path d=\"M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6\"/>", "reports": "<path d=\"M4 20V4M4 20h16\"/><path d=\"M8 16v-5M12 16V8M16 16v-3\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2 20c0-3.5 3-6 7-6s7 2.5 7 6M17 5a3.5 3.5 0 0 1 0 7M22 20c0-2.6-1.6-4.6-4-5.4\"/>", "setup": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z\"/>"};
+  // Menu visibility is convenience only; the backend enforces every permission.
   var NAV = [
-    { id: 'dashboard', label: 'Dashboard' }, { id: 'orders', label: 'Order' }, { id: 'units', label: 'Unit & SN' },
+    { id: 'dashboard', label: 'Dashboard' },
+    { group: 'Operasional', id: 'orders', label: 'Order' }, { id: 'units', label: 'Unit & SN' },
     { id: 'assembly', label: 'Assembly' }, { id: 'qc', label: 'Quality Control' }, { id: 'delivery', label: 'Delivery' },
-    { id: 'aftersales', label: 'After-Sales' }, { id: 'warranty', label: 'Garansi' }, { id: 'master', label: 'Master Data' },
-    { id: 'reports', label: 'Laporan' }, { id: 'users', label: 'Pengguna', roles: ['SUPER_ADMIN'] }, { id: 'setup', label: 'Setup Sistem', roles: ['SUPER_ADMIN'] }
+    { group: 'Purna jual', id: 'aftersales', label: 'After-Sales' }, { id: 'warranty', label: 'Garansi' },
+    { group: 'Data', id: 'master', label: 'Master Data' }, { id: 'reports', label: 'Laporan' },
+    { group: 'Administrasi', id: 'users', label: 'Pengguna', roles: ['SUPER_ADMIN'] }, { id: 'setup', label: 'Setup Sistem', roles: ['SUPER_ADMIN'] }
   ];
+  function icon(id) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICONS[id] || '') + '</svg>'; }
   var root = document.getElementById('app');
 
   function parts() { return (location.hash || '#/dashboard').replace(/^#\//, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent); }
   function route() { return parts()[0] || 'dashboard'; }
 
   function renderLogin(msg) {
-    root.innerHTML = '<main class="login"><form class="card" id="loginForm" novalidate>' +
-      '<h1>HDe Central</h1><p class="sub">Masuk untuk melanjutkan</p>' +
+    root.innerHTML = '<main class="login"><aside class="login-brand"><div class="brand-mark">HC</div><h2>HDe Central</h2><p>Monitoring order, assembly, QC, pengiriman, dan garansi produk HDe dalam satu tempat.</p></aside><form class="card" id="loginForm" novalidate>' +
+      '<h1>Masuk</h1><p class="sub">Gunakan akun yang diberikan Super Admin.</p>' +
       (msg ? '<div class="banner warn" role="alert">' + H.esc(msg) + '</div>' : '') +
       '<div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>' +
       '<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>' +
@@ -54,12 +59,12 @@
   function renderShell() {
     var u = H.session, r = route();
     var nav = NAV.filter(function (n) { return !n.roles || n.roles.indexOf(u.role) >= 0; }).map(function (n) {
-      return '<a href="#/' + n.id + '"' + (n.id === r ? ' aria-current="page"' : '') + '>' + H.esc(n.label) + '</a>';
+      return (n.group ? '<div class="nav-group">' + H.esc(n.group) + '</div>' : '') + '<a href="#/' + n.id + '"' + (n.id === r ? ' aria-current="page"' : '') + '>' + icon(n.id) + '<span>' + H.esc(n.label) + '</span></a>';
     }).join('');
-    root.innerHTML = '<div class="shell" id="shell"><aside class="sidebar" id="sidebar"><div class="brand">HDe Central</div><nav class="nav" aria-label="Menu utama">' + nav + '</nav></aside>' +
+    root.innerHTML = '<div class="shell" id="shell"><aside class="sidebar" id="sidebar"><div class="brand"><span class="brand-mark sm">HC</span>HDe Central</div><nav class="nav" aria-label="Menu utama">' + nav + '</nav></aside>' +
       '<div class="scrim" id="scrim"></div><div class="main"><header class="topbar">' +
       '<button class="btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-controls="sidebar">Menu</button><div class="grow"></div>' +
-      '<div><strong>' + H.esc(u.fullName) + '</strong> <span class="muted">' + H.esc(ROLE_LABEL[u.role] || u.role) + '</span></div>' +
+      '<div class="who"><span class="avatar" aria-hidden="true">' + H.esc((u.fullName || '?').trim().charAt(0).toUpperCase()) + '</span><span class="who-t"><strong>' + H.esc(u.fullName) + '</strong><small class="muted">' + H.esc(ROLE_LABEL[u.role] || u.role) + '</small></span></div>' +
       '<button class="btn" id="logoutBtn">Keluar</button></header><main class="content" id="content"></main></div></div>';
     var shell = document.getElementById('shell');
     document.getElementById('menuBtn').onclick = function () { shell.classList.toggle('open'); };

@@ -24,12 +24,21 @@
   H.debounce = function (fn, ms) { var t; return function () { var a = arguments; clearTimeout(t); t = setTimeout(function () { fn.apply(null, a); }, ms); }; };
   H.canWrite = function () { return H.session && H.session.role !== 'LEAD_PBS'; };
 
-  var KIND = { ok: ['COMPLETED', 'PASS', 'DELIVERED', 'REGISTERED', 'ACTIVE'], info: ['IN_PROGRESS', 'CONFIRMED', 'VALIDATED', 'SCHEDULED', 'SHIPPED'],
-    warn: ['RECEIVED', 'PENDING_SERIAL', 'PENDING', 'ON_HOLD', 'NOT_STARTED', 'HIGH', 'URGENT'], bad: ['CANCELLED', 'FAIL', 'FAILED'] };
+  // Display labels only; stored values stay as the backend enums.
+  var LABEL = { RECEIVED: 'Diterima', VALIDATED: 'Divalidasi', CONFIRMED: 'Dikonfirmasi', IN_PROGRESS: 'Berjalan', ON_HOLD: 'Ditahan', COMPLETED: 'Selesai', CANCELLED: 'Dibatalkan',
+    NOT_STARTED: 'Belum mulai', SCHEDULED: 'Terjadwal', NOT_REQUIRED: 'Tidak perlu', PENDING: 'Menunggu', PASS: 'Lulus', FAIL: 'Gagal', CONDITIONAL: 'Bersyarat',
+    PENDING_SERIAL: 'Menunggu SN', REGISTERED: 'Terdaftar', NOT_READY: 'Belum siap', PREPARATION: 'Persiapan', READY: 'Siap kirim', SHIPPED: 'Dikirim', IN_TRANSIT: 'Dalam perjalanan',
+    DELIVERED: 'Diterima', PARTIAL_DELIVERED: 'Diterima sebagian', FAILED: 'Gagal kirim', OPEN: 'Terbuka', ASSIGNED: 'Ditugaskan', WAITING_PART: 'Menunggu part', WAITING_VENDOR: 'Menunggu vendor',
+    RESOLVED: 'Teratasi', CLOSED: 'Ditutup', REJECTED: 'Ditolak', ACTIVE: 'Aktif', EXPIRING_SOON: 'Segera berakhir', EXPIRED: 'Berakhir', VOID: 'Void', LOW: 'Rendah', NORMAL: 'Normal', HIGH: 'Tinggi', URGENT: 'Mendesak',
+    REPLACED: 'Diganti', INTERNAL: 'Internal', VENDOR: 'Vendor', PRINCIPAL: 'Principal', NONE: 'Tanpa assembly', CONFIGURATION: 'Konfigurasi', COMPLAINT: 'Komplain', SERVICE: 'Service', RETURN: 'Return', REPLACEMENT: 'Penggantian', WARRANTY_CLAIM: 'Klaim garansi' };
+  H.label = function (v) { var s = String(v == null ? '' : v); return LABEL[s] || s.replace(/_/g, ' '); };
+  var KIND = { ok: ['COMPLETED', 'PASS', 'DELIVERED', 'REGISTERED', 'ACTIVE', 'RESOLVED', 'NOT_REQUIRED'], info: ['IN_PROGRESS', 'CONFIRMED', 'VALIDATED', 'SCHEDULED', 'SHIPPED', 'IN_TRANSIT', 'ASSIGNED', 'READY'],
+    warn: ['RECEIVED', 'PENDING_SERIAL', 'PENDING', 'ON_HOLD', 'NOT_STARTED', 'HIGH', 'URGENT', 'CONDITIONAL', 'EXPIRING_SOON', 'OPEN', 'WAITING_PART', 'WAITING_VENDOR', 'PARTIAL_DELIVERED', 'PREPARATION'],
+    bad: ['CANCELLED', 'FAIL', 'FAILED', 'EXPIRED', 'REJECTED', 'VOID'] };
   H.statusBadge = function (st) {
-    var kind = 'idle';
-    Object.keys(KIND).forEach(function (k) { if (KIND[k].indexOf(st) >= 0) kind = k; });
-    return H.badge(String(st || '-').replace(/_/g, ' '), kind);
+    var kind = 'idle', txt = String(st || '-'), i = txt.indexOf(': '), raw = i > 0 ? txt.slice(i + 2) : txt;
+    Object.keys(KIND).forEach(function (k) { if (KIND[k].indexOf(raw) >= 0) kind = k; });
+    return H.badge(i > 0 ? txt.slice(0, i + 2) + H.label(txt.slice(i + 2)) : H.label(txt), kind);
   };
 
   H.modal = function (title, bodyHtml, opts) {
@@ -115,7 +124,7 @@
   };
 
   H.options = function (list, blank) {
-    return (blank != null ? [{ value: '', label: blank }] : []).concat(list.map(function (x) { return typeof x === 'string' ? { value: x, label: x.replace(/_/g, ' ') } : x; }));
+    return (blank != null ? [{ value: '', label: blank }] : []).concat(list.map(function (x) { return typeof x === 'string' ? { value: x, label: H.label(x) } : x; }));
   };
 })(window.HDE);
 

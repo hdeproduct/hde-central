@@ -14,7 +14,7 @@
   H.pages.aftersales = function (el) {
     var st = { q: '', status: '', type: '', page: 1, open: false }, can = H.canWrite();
     el.innerHTML = '<div class="page-head"><h1>After-Sales</h1><p class="muted">Komplain, service, return, replacement, dan klaim garansi</p></div><div class="card"><div class="toolbar"><input class="grow" id="q" type="search" placeholder="Cari case, unit, SN, customer…" aria-label="Cari">' +
-      '<select id="ty" aria-label="Jenis"><option value="">Semua jenis</option>' + CASE_TYPES.concat(['WARRANTY_CLAIM']).map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select>' +
+      '<select id="ty" aria-label="Jenis"><option value="">Semua jenis</option>' + CASE_TYPES.concat(['WARRANTY_CLAIM']).map(function (t) { return '<option value="' + t + '">' + H.label(t) + '</option>'; }).join('') + '</select>' +
       '<label class="inline"><input type="checkbox" id="op"> Masih terbuka</label><label class="inline"><input type="checkbox" id="od"> Lewat SLA</label>' + (can ? '<button class="btn primary" id="newCase">Case baru</button>' : '') + '</div><div id="list">' + H.skeleton(5) + '</div></div>';
     document.getElementById('q').oninput = H.debounce(function (e) { st.q = e.target.value; st.page = 1; load(); }, 300);
     document.getElementById('ty').onchange = function (e) { st.type = e.target.value; st.page = 1; load(); };
@@ -23,7 +23,7 @@
     function load() {
       H.api('case.list', { q: st.q, case_type: st.type, open: st.open, overdue: st.overdue, page: st.page, pageSize: 25 }).then(function (res) {
         var h = document.getElementById('list'); if (!h) return;
-        h.innerHTML = H.table([{ key: 'case_number', label: 'Case', render: function (c) { return '<a class="nowrap" href="#" data-c="' + E(c.case_id) + '">' + E(c.case_number) + '</a>'; } }, { key: 'case_type', label: 'Jenis', render: function (c) { return E(c.case_type.replace(/_/g, ' ')); } },
+        h.innerHTML = H.table([{ key: 'case_number', label: 'Case', render: function (c) { return '<a class="nowrap" href="#" data-c="' + E(c.case_id) + '">' + E(c.case_number) + '</a>'; } }, { key: 'case_type', label: 'Jenis', render: function (c) { return E(H.label(c.case_type)); } },
           { key: 'unit_id', label: 'Unit', render: function (c) { return unitLink(c.unit_id) + '<br><small class="muted">' + E(c.serial_number) + '</small>'; } }, { key: 'customer_name', label: 'Customer' },
           { key: 'reported_date', label: 'Dilaporkan', render: function (c) { return E(H.fmtDate(c.reported_date)); } },
           { key: 'sla_due_date', label: 'SLA', render: function (c) { return c.sla_due_date ? E(H.fmtDate(c.sla_due_date)) + (c.overdue ? ' ' + H.badge('Lewat', 'bad') : '') : '-'; } },
@@ -51,7 +51,7 @@
         H.api('case.getDetail', { case_id: caseId }).then(function (r) {
           var c = r.case, open = ['CLOSED', 'REJECTED'].indexOf(c.case_status) < 0, act = '';
           if (can && open) {
-            (CASE_NEXT[c.case_status] || []).forEach(function (n) { act += '<button class="btn ' + (n === 'REJECTED' ? 'danger' : (n === 'CLOSED' || n === 'RESOLVED' ? 'primary' : '')) + '" data-to="' + n + '">' + E(n.replace(/_/g, ' ')) + '</button>'; });
+            (CASE_NEXT[c.case_status] || []).forEach(function (n) { act += '<button class="btn ' + (n === 'REJECTED' ? 'danger' : (n === 'CLOSED' || n === 'RESOLVED' ? 'primary' : '')) + '" data-to="' + n + '">' + E(H.label(n)) + '</button>'; });
             act += '<button class="btn" data-edit>Ubah data</button><button class="btn" data-note>Tambah catatan</button>';
             if (c.case_type === 'REPLACEMENT' && !c.replacement_unit_id) act += '<button class="btn" data-link>Hubungkan unit pengganti</button>';
           }
@@ -60,7 +60,7 @@
             '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === tab) + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div id="cBody"></div>';
           var body = m.el.querySelector('#cBody');
           if (tab === 'info') {
-            var kv = [['Jenis', c.case_type.replace(/_/g, ' ')], ['Unit', c.unit_id + ' · ' + (r.unit.serial_number || '-')], ['Customer', r.customer ? r.customer.customer_name : '-'], ['Dilaporkan', H.fmtDate(c.reported_date)], ['Batas SLA', c.sla_due_date ? H.fmtDate(c.sla_due_date) : '-'],
+            var kv = [['Jenis', H.label(c.case_type)], ['Unit', c.unit_id + ' · ' + (r.unit.serial_number || '-')], ['Customer', r.customer ? r.customer.customer_name : '-'], ['Dilaporkan', H.fmtDate(c.reported_date)], ['Batas SLA', c.sla_due_date ? H.fmtDate(c.sla_due_date) : '-'],
               ['Ditangani oleh', c.handling_party], ['Keluhan', c.customer_complaint], ['Diagnosis', c.diagnosis || '-'], ['Resolusi', c.resolution || '-'], ['Ditutup', c.closed_date ? H.fmtDate(c.closed_date) : '-']];
             if (r.replacement_unit) kv.push(['Unit pengganti', r.replacement_unit.unit_id + ' · ' + (r.replacement_unit.serial_number || '-')]);
             if (r.replaces_case) kv.push(['Pengganti untuk', r.replaces_case]);
@@ -74,7 +74,7 @@
           m.el.querySelectorAll('[data-to]').forEach(function (b) { b.onclick = function () {
             var to = b.getAttribute('data-to'), fields = [{ name: 'note', label: 'Catatan', type: 'textarea', required: to === 'REJECTED' }];
             if (to === 'RESOLVED' || to === 'CLOSED') fields.unshift({ name: 'resolution', label: 'Resolusi', type: 'textarea', required: !c.resolution, value: c.resolution });
-            H.formDialog('Ubah status ke ' + to.replace(/_/g, ' '), fields, function (d) { return H.api('case.updateStatus', { case_id: caseId, status: to, note: d.note, resolution: d.resolution }).then(function () { H.toast('Status diperbarui.', 'ok'); render(); load(); }); });
+            H.formDialog('Ubah status ke ' + H.label(to), fields, function (d) { return H.api('case.updateStatus', { case_id: caseId, status: to, note: d.note, resolution: d.resolution }).then(function () { H.toast('Status diperbarui.', 'ok'); render(); load(); }); });
           }; });
           var ed = m.el.querySelector('[data-edit]');
           if (ed) ed.onclick = function () {
@@ -101,7 +101,7 @@
   H.pages.warranty = function (el) {
     var st = { q: '', status: '', page: 1, soon: '' }, can = H.canWrite(), soonDays = 30;
     el.innerHTML = '<div class="page-head"><h1>Garansi</h1><p class="muted">Masa garansi ditetapkan dari dokumen sumber, bukan otomatis dari tanggal kirim</p></div><div class="card"><div class="toolbar"><input class="grow" id="q" type="search" placeholder="Cari unit, SN, customer, order…" aria-label="Cari">' +
-      '<select id="st" aria-label="Status"><option value="">Semua status</option>' + ['ACTIVE', 'EXPIRING_SOON', 'EXPIRED', 'NOT_STARTED', 'CLAIMED', 'VOID'].map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select>' +
+      '<select id="st" aria-label="Status"><option value="">Semua status</option>' + ['ACTIVE', 'EXPIRING_SOON', 'EXPIRED', 'NOT_STARTED', 'CLAIMED', 'VOID'].map(function (s) { return '<option value="' + s + '">' + (s === 'CLAIMED' ? 'Ada klaim terbuka' : H.label(s)) + '</option>'; }).join('') + '</select>' +
       '<select id="ex" aria-label="Segera berakhir"><option value="">Semua masa</option><option value="30">Berakhir ≤ 30 hari</option><option value="60">Berakhir ≤ 60 hari</option><option value="90">Berakhir ≤ 90 hari</option></select>' +
       (can ? '<button class="btn primary" id="newW">Tambah garansi</button>' : '') + '</div><div id="list">' + H.skeleton(5) + '</div></div>';
     document.getElementById('q').oninput = H.debounce(function (e) { st.q = e.target.value; st.page = 1; load(); }, 300);

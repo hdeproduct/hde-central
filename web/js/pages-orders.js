@@ -145,7 +145,7 @@
       var needReason = to === 'CANCELLED' || to === 'ON_HOLD';
       var run = function (reason) { return H.api('order.updateStatus', { order_id: o.order_id, status: to, reason: reason }).then(function () { H.toast('Status diperbarui.', 'ok'); load(); }); };
       if (needReason) H.formDialog('Alasan perubahan status', [{ name: 'reason', label: 'Alasan', type: 'textarea', required: true }], function (f) { return run(f.reason); });
-      else H.confirmBox('Ubah status order ke ' + to.replace(/_/g, ' ') + '?').then(function (ok) { if (ok) run('').catch(function (e) { H.toast(e.message, 'bad'); }); });
+      else H.confirmBox('Ubah status order ke ' + H.label(to) + '?').then(function (ok) { if (ok) run('').catch(function (e) { H.toast(e.message, 'bad'); }); });
     }
     function render(d) {
       var o = d.order, host = document.getElementById('od'); if (!host) return;
@@ -153,7 +153,7 @@
       if (H.canWrite()) {
         if (o.order_status === 'ON_HOLD') {
           var held = d.activity.filter(function (a) { return a.field_name === 'order_status' && a.new_value === 'ON_HOLD'; })[0];
-          if (held && held.old_value) actions += '<button class="btn primary" data-to="' + E(held.old_value) + '">Lanjutkan ke ' + E(held.old_value.replace(/_/g, ' ')) + '</button>';
+          if (held && held.old_value) actions += '<button class="btn primary" data-to="' + E(held.old_value) + '">Lanjutkan ke ' + E(H.label(held.old_value)) + '</button>';
         }
         (NEXT[o.order_status] || []).forEach(function (n) { actions += '<button class="btn primary" data-to="' + n + '">' + E(NEXT_LABEL[n]) + '</button>'; });
         if (['RECEIVED', 'VALIDATED', 'CONFIRMED', 'IN_PROGRESS'].indexOf(o.order_status) >= 0) actions += '<button class="btn" data-to="ON_HOLD">Tahan</button>';

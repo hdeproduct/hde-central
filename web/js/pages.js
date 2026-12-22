@@ -12,7 +12,7 @@
       var keys = Object.keys(obj), total = keys.reduce(function (n, k) { return n + obj[k]; }, 0);
       if (!total) return '<div class="card"><h2>' + E(title) + '</h2>' + '<p class="muted">Belum ada data.</p></div>';
       return '<div class="card"><h2>' + E(title) + '</h2><ul class="bars">' + keys.sort(function (a, b) { return obj[b] - obj[a]; }).map(function (k) {
-        return '<li><span class="bar-l">' + E(k.replace(/_/g, ' ')) + '</span><span class="bar-t"><span class="bar-f" style="width:' + Math.round(obj[k] / total * 100) + '%"></span></span><span class="bar-n">' + obj[k] + '</span></li>';
+        return '<li><span class="bar-l">' + E(H.label(k)) + '</span><span class="bar-t"><span class="bar-f" style="width:' + Math.round(obj[k] / total * 100) + '%"></span></span><span class="bar-n">' + obj[k] + '</span></li>';
       }).join('') + '</ul></div>';
     }
     H.api('dashboard.summary').then(function (d) {
