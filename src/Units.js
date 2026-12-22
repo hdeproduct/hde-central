@@ -80,5 +80,28 @@ var Units = (function () {
     return { unit: u, history: sortRows(log, 'timestamp', 'desc', ['timestamp']) };
   }
 
-  return { generateTx: generateTx, generate: generate, list: list, updateSerial: updateSerial, getHistory: getHistory };
+  /** Everything known about one unit, for the unit detail page and its timeline. */
+  function getDetail(ctx, p) {
+    requireFields(p, ['unit_id']);
+    var u = Db.find('T_Unit', p.unit_id);
+    if (!u) throw new AppError('NOT_FOUND', 'Unit tidak ditemukan.', 404);
+    var id = u.unit_id, pics = mapBy(Db.list('M_PIC'), 'pic_id');
+    var qcs = Db.list('T_QC').filter(function (q) { return q.unit_id === id; });
+    var dlvIds = {}, dlvItems = Db.list('T_Delivery_Item').filter(function (i) { return i.unit_id === id; });
+    dlvItems.forEach(function (i) { dlvIds[i.delivery_id] = i.received_status; });
+    var deliveries = Db.list('T_Delivery').filter(function (d) { return dlvIds[d.delivery_id]; }).map(function (d) { return Object.assign({}, d, { unit_received_status: dlvIds[d.delivery_id] }); });
+    var asm = Db.list('T_Assembly').filter(function (a) { return a.unit_id === id; });
+    var cases = Db.list('T_AfterSales').filter(function (c) { return c.unit_id === id || c.replacement_unit_id === id; });
+    var refs = {}; refs[id] = true;
+    [asm, qcs, deliveries, cases].forEach(function (rows, i) { rows.forEach(function (r) { refs[r[['assembly_id', 'qc_id', 'delivery_id', 'case_id'][i]]] = true; }); });
+    var warranties = Db.list('T_Warranty').filter(function (w) { return w.unit_id === id; });
+    warranties.forEach(function (w) { refs[w.warranty_id] = true; });
+    var activity = Db.list('T_Activity_Log').filter(function (a) { return refs[a.reference_id]; }).reverse();
+    var item = Db.find('T_Order_Item', u.item_id), order = Db.find('T_Order', u.order_id);
+    return { unit: u, item: item, order: order, customer: Db.find('M_Customer', order.customer_id),
+      assembly: asm.map(function (a) { return Object.assign({}, a, { pic_name: (pics[a.pic_id] || {}).pic_name || '' }); }), qc: qcs, deliveries: deliveries, cases: cases, warranties: warranties,
+      activity: sortRows(activity, 'timestamp', 'desc', ['timestamp']) };
+  }
+
+  return { getDetail: getDetail, generateTx: generateTx, generate: generate, list: list, updateSerial: updateSerial, getHistory: getHistory };
 })();

@@ -38,3 +38,9 @@ Nilai default yang belum ditetapkan bisnis (daftar prioritas, batas 1000 unit pe
 | `user.list/create/setActive/changeRole/resetPassword` | SUPER_ADMIN | `create` dan `resetPassword` mengembalikan `temporaryPassword` satu kali |
 
 Kode error tambahan: `PASSWORD_CHANGE_REQUIRED`, `QC_TEMPLATE_MISSING`.
+
+## Phase 4
+- `unit.getDetail {unit_id}`: unit, item, order, customer, assembly, qc, deliveries, cases, warranties, activity.
+- `case.create|update|updateStatus|addLog|linkReplacement|list|getDetail`. `case.create` menolak WARRANTY_CLAIM.
+- `warranty.create|update|void|verify|claim|list|getHistory`. `update` dan `void` wajib `reason`.
+- `document.upload|list|getFile`: tipe file dicek dari signature, batas ukuran dari konfigurasi, file privat, unduhan diaudit.

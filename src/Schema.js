@@ -91,6 +91,7 @@ var SEED_CONFIG = [
   { config_key: 'auth.session_ttl_seconds', config_value: '7200', config_group: 'auth', description: 'Masa berlaku sesi login (maks 21600)' },
   { config_key: 'auth.max_failed_logins', config_value: '5', config_group: 'auth', description: 'Percobaan login gagal sebelum dikunci sementara' },
   { config_key: 'auth.lockout_seconds', config_value: '900', config_group: 'auth', description: 'Lama penguncian login' },
+  { config_key: 'warranty.expiring_soon_days', config_value: '30', config_group: 'warranty', description: 'Default sementara: garansi dianggap mendekati berakhir jika sisa hari <= nilai ini. Ubah sesuai kebijakan.' },
   { config_key: 'file.max_size_mb', config_value: '10', config_group: 'file', description: 'Ukuran maksimum unggahan (MB)' },
   { config_key: 'file.allowed_mime', config_value: 'application/pdf,image/jpeg,image/png,image/webp', config_group: 'file', description: 'Tipe file yang diizinkan' }
   // Business values still undecided (warranty rules, SLA, expiring-soon window) are deliberately absent: set them in master data later.

@@ -100,3 +100,5 @@ label.inline{display:flex;align-items:center;gap:var(--s2);font-weight:400;margi
 .qc-table select,.qc-table input{min-height:34px;padding:0 var(--s2);border:1px solid var(--border);border-radius:var(--r);width:100%;margin-bottom:var(--s1)}
 .item-row.recv{grid-template-columns:1fr 2fr}
 .row-actions .btn{white-space:nowrap}
+.break{word-break:break-all}
+.unitpick{display:grid;gap:var(--s2)}

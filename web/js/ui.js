@@ -60,6 +60,8 @@
       h = '<select id="' + id + '" name="' + f.name + '"' + req + '>' + (f.options || []).map(function (o) { return '<option value="' + E(o.value) + '"' + (String(o.value) === String(v) ? ' selected' : '') + '>' + E(o.label) + '</option>'; }).join('') + '</select>';
     } else if (f.type === 'textarea') {
       h = '<textarea id="' + id + '" name="' + f.name + '" rows="3"' + req + '>' + E(v) + '</textarea>';
+    } else if (f.type === 'unit') {
+      h = '<div class="unitpick" data-params="' + E(JSON.stringify(f.params || {})) + '"><input type="search" placeholder="Cari unit, SN, order, produk…" aria-label="Cari unit"><select id="' + id + '" name="' + f.name + '"' + req + '></select></div>';
     } else if (f.type === 'checkbox') {
       return '<div class="field check"><label><input type="checkbox" id="' + id + '" name="' + f.name + '"' + (v === true || String(v).toUpperCase() === 'TRUE' ? ' checked' : '') + '> ' + E(f.label) + '</label></div>';
     } else {
@@ -80,6 +82,7 @@
   H.formDialog = function (title, fields, submit, okLabel) {
     var m = H.modal(title, '<form novalidate>' + fields.map(function (f) { return H.fieldHtml(f, 'fd'); }).join('') + '<div class="err" role="alert" id="fdErr"></div><p class="actions"><button type="button" class="btn" data-close>Batal</button><button class="btn primary" type="submit">' + E(okLabel || 'Simpan') + '</button></p></form>');
     var form = m.el.querySelector('form'), err = m.el.querySelector('#fdErr');
+    H.bindPickers(m.el);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var data = H.readFields(form, fields);
@@ -113,5 +116,74 @@
 
   H.options = function (list, blank) {
     return (blank != null ? [{ value: '', label: blank }] : []).concat(list.map(function (x) { return typeof x === 'string' ? { value: x, label: x.replace(/_/g, ' ') } : x; }));
+  };
+})(window.HDE);
+
+// ---- Phase 4 components ----
+(function (H) {
+  var E = H.esc, MAX_MB = 10, OK = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+
+  function readBase64(file) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(String(r.result).split(',')[1] || ''); };
+      r.onerror = function () { rej(new Error('File tidak dapat dibaca.')); };
+      r.readAsDataURL(file);
+    });
+  }
+
+  function download(doc) {
+    return H.api('document.getFile', { document_id: doc.document_id }).then(function (f) {
+      var bin = atob(f.data_base64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: f.mime_type }));
+      var a = document.createElement('a'); a.href = url; a.download = f.file_name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    });
+  }
+
+  // Lists and uploads documents for one record. docTypes: [{value,label}]. extra(doc) returns extra button html; onExtra(doc) handles it.
+  H.docsPanel = function (el, refType, refId, docTypes, opts) {
+    opts = opts || {};
+    var can = H.canWrite();
+    el.innerHTML = (can ? '<div class="toolbar"><select id="dpType" aria-label="Jenis dokumen">' + docTypes.map(function (t) { return '<option value="' + E(t.value) + '">' + E(t.label) + '</option>'; }).join('') + '</select>' +
+      '<input type="file" id="dpFile" accept=".pdf,.jpg,.jpeg,.png,.webp" aria-label="Pilih file"><button class="btn primary" id="dpGo">Unggah</button></div><p class="muted" style="margin-bottom:12px">PDF, JPG, PNG, atau WEBP. Maksimal ' + MAX_MB + ' MB. File tersimpan privat di Google Drive.</p>' : '') + '<div id="dpList">' + H.skeleton(3) + '</div>';
+    function load() {
+      H.api('document.list', { reference_type: refType, reference_id: refId }).then(function (docs) {
+        var host = el.querySelector('#dpList'); if (!host) return;
+        host.innerHTML = H.table([{ key: 'file_name', label: 'File', render: function (d) { return '<span class="break">' + E(d.file_name) + '</span>'; } }, { key: 'document_type', label: 'Jenis' },
+          { key: 'uploaded_at', label: 'Diunggah', render: function (d) { return E(H.fmtDateTime(d.uploaded_at)) + '<br><small class="muted">' + E(d.uploaded_by) + '</small>'; } },
+          { key: '_a', label: 'Aksi', render: function (d) { return '<div class="row-actions"><button class="btn sm" data-dl="' + E(d.document_id) + '">Unduh</button>' + (opts.extraLabel && can ? '<button class="btn sm" data-ex="' + E(d.document_id) + '">' + E(opts.extraLabel) + '</button>' : '') + '</div>'; } }],
+          docs, H.empty('Belum ada dokumen', can ? 'Pilih file lalu klik Unggah.' : 'Belum ada dokumen.'));
+        host.querySelectorAll('[data-dl]').forEach(function (b) { b.onclick = function () { b.disabled = true; download({ document_id: b.getAttribute('data-dl') }).catch(function (e) { H.toast(e.message, 'bad'); }).then(function () { b.disabled = false; }); }; });
+        host.querySelectorAll('[data-ex]').forEach(function (b) { b.onclick = function () { opts.onExtra(b.getAttribute('data-ex')); }; });
+      }).catch(function (e) { var h = el.querySelector('#dpList'); if (h) h.innerHTML = H.errorState(e.message); });
+    }
+    var go = el.querySelector('#dpGo');
+    if (go) go.onclick = function () {
+      var f = el.querySelector('#dpFile').files[0];
+      if (!f) { H.toast('Pilih file terlebih dahulu.', 'bad'); return; }
+      if (f.size > MAX_MB * 1048576) { H.toast('Ukuran file melebihi ' + MAX_MB + ' MB.', 'bad'); return; }
+      if (f.type && OK.indexOf(f.type) < 0) { H.toast('Tipe file tidak diizinkan.', 'bad'); return; }
+      go.disabled = true; go.textContent = 'Mengunggah…';
+      readBase64(f).then(function (b64) { return H.api('document.upload', { reference_type: refType, reference_id: refId, document_type: el.querySelector('#dpType').value, file_name: f.name, data_base64: b64 }); })
+        .then(function () { H.toast('Dokumen diunggah.', 'ok'); el.querySelector('#dpFile').value = ''; load(); })
+        .catch(function (e) { H.toast(e.message, 'bad'); }).then(function () { go.disabled = false; go.textContent = 'Unggah'; });
+    };
+    load();
+  };
+
+  // Unit search + select. Used through fieldHtml type "unit".
+  H.bindPickers = function (root) {
+    root.querySelectorAll('.unitpick').forEach(function (box) {
+      var input = box.querySelector('input'), sel = box.querySelector('select'), params = JSON.parse(box.getAttribute('data-params') || '{}');
+      function run() {
+        H.api('unit.list', Object.assign({ q: input.value, pageSize: 20 }, params)).then(function (r) {
+          sel.innerHTML = '<option value="">' + (r.rows.length ? 'Pilih unit (' + r.total + ' ditemukan)' : 'Tidak ada unit yang cocok') + '</option>' + r.rows.map(function (u) { return '<option value="' + E(u.unit_id) + '">' + E(u.unit_id) + ' · ' + E(u.serial_number || 'tanpa SN') + ' · ' + E(u.product_name) + '</option>'; }).join('');
+        }).catch(function (e) { sel.innerHTML = '<option value="">' + E(e.message) + '</option>'; });
+      }
+      input.oninput = H.debounce(run, 300);
+      run();
+    });
   };
 })(window.HDE);

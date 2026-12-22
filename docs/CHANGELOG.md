@@ -25,3 +25,9 @@
 - Pengguna: tambah, nonaktifkan, ubah role, reset password (khusus SUPER_ADMIN, password sementara tampil sekali, SUPER_ADMIN aktif terakhir dilindungi).
 - Ganti password wajib pada login pertama (backend memblokir semua aksi lain sampai diganti).
 - Test: 23. Template QC tidak diisi otomatis: checklist resmi harus dibuat oleh perusahaan.
+
+## 0.4.0 - Phase 4: After-Sales, Garansi, Dokumen, Timeline
+- Backend: `Documents`, `AfterSales`, `Warranty` modules; `unit.getDetail`; routes `case.*`, `warranty.*`, `document.*`.
+- Aturan: kasus hanya untuk unit DELIVERED dan belum REPLACED; klaim garansi hanya lewat `warranty.claim`; RESOLVED/CLOSED wajib resolusi; garansi tidak diturunkan dari tanggal kirim; VOID wajib alasan.
+- UI: halaman After-Sales, Garansi, detail unit (timeline), tab Assembly/QC/Delivery/Dokumen di detail order, panel dokumen (unggah/unduh).
+- Config baru: `warranty.expiring_soon_days` (default 30, fallback di kode).

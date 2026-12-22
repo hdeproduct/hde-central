@@ -1,32 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boot, seed } from './helpers/fixtures.js';
+import { boot, seed, ok, code, world, finishAssembly, passItems, inspect, passQc } from './helpers/fixtures.js';
 
-const ok = (r) => { assert.ok(r.success, JSON.stringify(r)); return r.data; };
-const code = (r) => { assert.equal(r.success, false, 'expected failure'); return r.error.code; };
-
-// Order with `qty` units of an INTERNAL-assembly product, confirmed, units numbered with serials.
-function world(qty = 2, assembly = 'INTERNAL') {
-  const g = boot(), { customer, product } = seed(g), A = (a, p) => g.call(a, p, g.admin);
-  ok(A('master.update', { entity: 'product', id: product.product_id, data: { requires_assembly: assembly !== 'NONE', assembly_type_default: assembly } }));
-  const pic = ok(A('master.create', { entity: 'pic', data: { pic_name: 'Budi' } }));
-  const vendor = ok(A('master.create', { entity: 'vendor', data: { vendor_name: 'Vendor X' } }));
-  const o = ok(A('order.create', { customer_id: customer.customer_id, order_date: '2026-12-01', items: [{ product_id: product.product_id, quantity: qty }] })).order;
-  ok(A('order.updateStatus', { order_id: o.order_id, status: 'VALIDATED' })); ok(A('order.updateStatus', { order_id: o.order_id, status: 'CONFIRMED' }));
-  const units = ok(A('unit.list', { order_id: o.order_id, sort: 'unit_id', dir: 'asc', pageSize: 100 })).rows;
-  units.forEach((u, i) => ok(A('unit.updateSerial', { unit_id: u.unit_id, serial_number: `SN-${o.order_id.slice(-3)}-${i + 1}` })));
-  const tpl = { category_id: product.category_id, template_name: 'Uji', version: '1', effective_date: '2026-01-01', items: [{ item_name: 'Layar', inspection_method: 'visual' }, { item_name: 'Suara', inspection_method: 'tes', is_mandatory: true }, { item_name: 'Aksesori', is_mandatory: false }] };
-  return { g, A, customer, product, pic, vendor, order: o, units, tpl, product };
-}
-const finishAssembly = (w, ids) => {
-  ok(w.A('assembly.assign', { unit_ids: ids, pic_id: w.pic.pic_id, target_date: '2026-12-20' }));
-  w.A('assembly.list', { pageSize: 100 });
-  const asm = ok(w.A('assembly.list', { pageSize: 100 })).rows.filter((a) => ids.includes(a.unit_id));
-  asm.forEach((a) => ok(w.A('assembly.complete', { assembly_id: a.assembly_id, completion_date: '2026-12-10' })));
-};
-const passItems = (w, qcId, over = {}) => ok(w.A('qc.getDetail', { qc_id: qcId })).details.map((d) => ({ template_item_id: d.template_item_id, result: over[d.item_name_snapshot] || 'PASS', notes: over[d.item_name_snapshot] === 'FAIL' ? 'retak' : '' }));
-const inspect = (w, unitId) => ok(w.A('qc.createInspection', { unit_id: unitId, inspector_pic_id: w.pic.pic_id, inspection_date: '2026-12-11' }));
-const passQc = (w, unitId) => { const q = inspect(w, unitId); ok(w.A('qc.submitResult', { qc_id: q.qc_id, details: passItems(w, q.qc_id) })); return q; };
 
 test('assembly: assign rules, progress log, hold needs blocker, complete, cancel + reassign', () => {
   const w = world(2), [u1, u2] = w.units, A = w.A;

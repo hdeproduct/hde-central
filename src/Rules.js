@@ -128,3 +128,63 @@ function evaluateQc(items, details, requested) {
   if (requested === 'CONDITIONAL' && !hasFail) throw new AppError('VALIDATION_ERROR', 'CONDITIONAL hanya berlaku jika ada item FAIL.');
   return { hasFail: hasFail, result: !hasFail ? 'PASS' : (requested === 'CONDITIONAL' ? 'CONDITIONAL' : 'FAIL') };
 }
+
+// ---- Phase 4: after-sales, warranty, documents ----
+ENUM.CASE_TYPE = ['COMPLAINT', 'SERVICE', 'RETURN', 'REPLACEMENT', 'WARRANTY_CLAIM'];
+ENUM.CASE_STATUS = ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'WAITING_PART', 'WAITING_VENDOR', 'RESOLVED', 'CLOSED', 'REJECTED'];
+ENUM.HANDLING_PARTY = ['INTERNAL', 'VENDOR', 'PRINCIPAL'];
+
+var CASE_TRANSITIONS = {
+  OPEN: ['ASSIGNED', 'IN_PROGRESS', 'REJECTED'],
+  ASSIGNED: ['IN_PROGRESS', 'REJECTED'],
+  IN_PROGRESS: ['WAITING_PART', 'WAITING_VENDOR', 'RESOLVED', 'REJECTED'],
+  WAITING_PART: ['IN_PROGRESS', 'RESOLVED'],
+  WAITING_VENDOR: ['IN_PROGRESS', 'RESOLVED'],
+  RESOLVED: ['CLOSED', 'IN_PROGRESS'], // IN_PROGRESS = reopen
+  CLOSED: [], REJECTED: []
+};
+function canCaseTransition(from, to) { return (CASE_TRANSITIONS[from] || []).indexOf(to) >= 0; }
+function caseIsOpen(status) { return status !== 'CLOSED' && status !== 'REJECTED'; }
+
+function daysInMonth(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+
+/** ISO date + n months, day clamped to the month length (31 Jan + 1 month = 28/29 Feb). */
+function addMonths(iso, n) {
+  var y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)), d = Number(iso.slice(8, 10));
+  var t = (m - 1) + Number(n), ny = y + Math.floor(t / 12), nm = (t % 12 + 12) % 12 + 1;
+  return ny + '-' + pad(nm, 2) + '-' + pad(Math.min(d, daysInMonth(ny, nm)), 2);
+}
+
+function addDays(iso, n) {
+  var d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Last covered day: a 12-month warranty starting 2026-01-01 ends 2026-12-31. */
+function warrantyEnd(start, months) { return addDays(addMonths(start, months), -1); }
+
+function daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }
+
+/** Effective warranty status on a given day. Stored status is only used for VOID. */
+function warrantyStatus(w, today, soonDays) {
+  if (String(w.warranty_status) === 'VOID') return 'VOID';
+  if (!w.warranty_start || !w.warranty_end || today < w.warranty_start) return 'NOT_STARTED';
+  if (today > w.warranty_end) return 'EXPIRED';
+  return daysBetween(today, w.warranty_end) <= soonDays ? 'EXPIRING_SOON' : 'ACTIVE';
+}
+
+/** Detects the real file type from the first bytes (0-255), so a renamed .exe cannot pass as a PDF. */
+function sniffMime(b) {
+  function at(i, arr) { for (var k = 0; k < arr.length; k++) if (b[i + k] !== arr[k]) return false; return true; }
+  if (at(0, [0x25, 0x50, 0x44, 0x46])) return 'application/pdf';
+  if (at(0, [0xFF, 0xD8, 0xFF])) return 'image/jpeg';
+  if (at(0, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) return 'image/png';
+  if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return 'image/webp';
+  return '';
+}
+
+function sanitizeFileName(name) {
+  var base = String(name == null ? '' : name).split(/[\\/]/).pop().replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+/, '').replace(/_+/g, '_');
+  return (base.slice(-80)) || 'file';
+}

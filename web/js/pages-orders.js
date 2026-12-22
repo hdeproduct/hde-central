@@ -9,7 +9,7 @@
 
   function unitCols(hideOrder) {
     var cols = [
-      { key: 'unit_id', label: 'Unit ID', render: function (u) { return '<strong class="nowrap">' + E(u.unit_id) + '</strong>'; } },
+      { key: 'unit_id', label: 'Unit ID', render: function (u) { return '<a class="nowrap" href="#/units/' + E(u.unit_id) + '"><strong>' + E(u.unit_id) + '</strong></a>'; } },
       { key: 'order_id', label: 'Order', render: function (u) { return '<a class="nowrap" href="#/orders/' + E(u.order_id) + '">' + E(u.order_id) + '</a>'; } },
       { key: 'product_name', label: 'Produk', render: function (u) { return E(u.product_name) + (u.model ? ' <span class="muted">' + E(u.model) + '</span>' : ''); } },
       { key: 'serial_number', label: 'Serial Number', render: function (u) { return u.serial_number ? E(u.serial_number) : '<span class="muted">Belum diisi</span>'; } },
@@ -45,7 +45,8 @@
   }
 
   // ---------- Unit list ----------
-  H.pages.units = function (el) {
+  H.pages.units = function (el, id, nav, args) {
+    if (args && args[0]) return H.pages.unitDetail(el, args[0]);
     var st = { q: '', status: '', page: 1 };
     el.innerHTML = '<div class="page-head"><h1>Unit & Serial Number</h1><p class="muted">Setiap unit memiliki ID dan Serial Number unik</p></div><div class="card"><div class="toolbar">' +
       '<input class="grow" id="q" type="search" placeholder="Cari unit, SN, order, produk…" aria-label="Cari"><select id="st" aria-label="Status unit"><option value="">Semua status</option><option value="PENDING_SERIAL">Pending SN</option><option value="REGISTERED">Registered</option><option value="CANCELLED">Cancelled</option></select></div><div id="list">' + H.skeleton(5) + '</div></div>';
@@ -158,7 +159,7 @@
         if (['RECEIVED', 'VALIDATED', 'CONFIRMED', 'IN_PROGRESS'].indexOf(o.order_status) >= 0) actions += '<button class="btn" data-to="ON_HOLD">Tahan</button>';
         if (['COMPLETED', 'CANCELLED'].indexOf(o.order_status) < 0) actions += '<button class="btn danger" data-to="CANCELLED">Batalkan</button>';
       }
-      var tabs = [['overview', 'Ringkasan'], ['items', 'Item (' + d.items.length + ')'], ['units', 'Unit (' + d.units.length + ')'], ['history', 'Riwayat']];
+      var tabs = [['overview', 'Ringkasan'], ['items', 'Item (' + d.items.length + ')'], ['units', 'Unit (' + d.units.length + ')'], ['assembly', 'Assembly'], ['qc', 'QC'], ['delivery', 'Delivery'], ['docs', 'Dokumen'], ['history', 'Riwayat']];
       host.innerHTML = '<div class="toolbar"><div class="grow">' + H.statusBadge(o.order_status) + ' ' + H.statusBadge(o.priority) + '</div>' + actions + '</div>' +
         '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === tab) + '" data-tab="' + t[0] + '">' + E(t[1]) + '</button>'; }).join('') + '</div><div id="tabBody"></div>';
       host.querySelectorAll('[data-to]').forEach(function (b) { b.onclick = function () { changeStatus(b.getAttribute('data-to'), o, d); }; });
@@ -175,6 +176,19 @@
       } else if (tab === 'units') {
         body.innerHTML = H.table(unitCols(true), d.units, H.empty('Belum ada unit', 'Unit dibuat otomatis saat order dikonfirmasi.'));
         bindUnitActions(body, load);
+      } else if (tab === 'docs') {
+        H.docsPanel(body, 'ORDER', o.order_id, [{ value: 'PO', label: 'Purchase Order (PO)' }, { value: 'SPH', label: 'SPH' }, { value: 'OTHER', label: 'Dokumen lain' }]);
+      } else if (tab === 'assembly' || tab === 'qc' || tab === 'delivery') {
+        var call = { assembly: ['assembly.list', 'Belum ada assembly untuk order ini.'], qc: ['qc.list', 'Belum ada inspeksi QC untuk order ini.'], delivery: ['delivery.list', 'Belum ada pengiriman untuk order ini.'] }[tab];
+        body.innerHTML = H.skeleton(3);
+        H.api(call[0], { order_id: o.order_id, pageSize: 100 }).then(function (res) {
+          var cols = {
+            assembly: [{ key: 'unit_id', label: 'Unit' }, { key: 'assembly_type', label: 'Tipe' }, { key: 'pic_name', label: 'PIC' }, { key: 'target_date', label: 'Target', render: function (a) { return E(H.fmtDate(a.target_date)); } }, { key: 'progress_percent', label: 'Progres', render: function (a) { return E(a.progress_percent) + '%'; } }, { key: 'status', label: 'Status', render: function (a) { return H.statusBadge(a.status); } }],
+            qc: [{ key: 'qc_id', label: 'QC' }, { key: 'unit_id', label: 'Unit' }, { key: 'inspection_date', label: 'Tanggal', render: function (q) { return E(H.fmtDate(q.inspection_date)); } }, { key: 'qc_result', label: 'Hasil', render: function (q) { return q.qc_result ? H.statusBadge(q.qc_result) : H.badge('Belum selesai', 'warn'); } }],
+            delivery: [{ key: 'delivery_number', label: 'Pengiriman' }, { key: 'scheduled_date', label: 'Jadwal', render: function (x) { return E(H.fmtDate(x.scheduled_date)); } }, { key: 'unit_count', label: 'Unit' }, { key: 'delivery_status', label: 'Status', render: function (x) { return H.statusBadge(x.delivery_status); } }]
+          }[tab];
+          if (document.getElementById('tabBody') === body) body.innerHTML = H.table(cols, res.rows, H.empty('Belum ada data', call[1]));
+        }).catch(function (e) { body.innerHTML = H.errorState(e.message); });
       } else {
         body.innerHTML = H.timeline(d.activity);
       }
