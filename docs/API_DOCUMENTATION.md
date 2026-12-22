@@ -44,3 +44,7 @@ Kode error tambahan: `PASSWORD_CHANGE_REQUIRED`, `QC_TEMPLATE_MISSING`.
 - `case.create|update|updateStatus|addLog|linkReplacement|list|getDetail`. `case.create` menolak WARRANTY_CLAIM.
 - `warranty.create|update|void|verify|claim|list|getHistory`. `update` dan `void` wajib `reason`.
 - `document.upload|list|getFile`: tipe file dicek dari signature, batas ukuran dari konfigurasi, file privat, unduhan diaudit.
+
+## Phase 5
+- `dashboard.summary`: `{as_of, kpi, alerts[], orders_by_status, units_by_assembly, units_by_qc, units_by_delivery, cases_by_status}`. Dapat dibaca ADMIN_HDE dan LEAD_PBS.
+- Laporan memakai endpoint `*.list` yang ada (hak akses sama). Ekspor dilakukan di klien.

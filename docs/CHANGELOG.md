@@ -31,3 +31,9 @@
 - Aturan: kasus hanya untuk unit DELIVERED dan belum REPLACED; klaim garansi hanya lewat `warranty.claim`; RESOLVED/CLOSED wajib resolusi; garansi tidak diturunkan dari tanggal kirim; VOID wajib alasan.
 - UI: halaman After-Sales, Garansi, detail unit (timeline), tab Assembly/QC/Delivery/Dokumen di detail order, panel dokumen (unggah/unduh).
 - Config baru: `warranty.expiring_soon_days` (default 30, fallback di kode).
+
+## 0.5.0 - Phase 5: Dashboard dan Laporan
+- `dashboard.summary`: KPI, distribusi status, dan peringatan dari tanggal target/SLA/garansi yang tercatat (tanpa ambang buatan).
+- Dashboard UI dengan KPI, peringatan yang bisa diklik, dan grafik batang status.
+- Halaman Laporan (Order, Unit, Assembly, QC, Delivery, After-Sales, Garansi): filter, ekspor CSV (UTF-8, anti formula injection), cetak.
+- Batas ekspor 5000 baris per laporan. XLSX belum ada (CSV terbuka di Excel).

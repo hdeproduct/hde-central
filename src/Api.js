@@ -55,6 +55,7 @@ var API_ROUTES = {
   'user.changeRole': { perm: 'user.manage', fn: function (c, p) { return Users.changeRole(c, p); } },
   'user.resetPassword': { perm: 'user.manage', fn: function (c, p) { return Users.resetPassword(c, p); } },
   'unit.getDetail': { perm: 'unit.getDetail', fn: function (c, p) { return Units.getDetail(c, p); } },
+  'dashboard.summary': { perm: 'dashboard.summary', fn: function (c, p) { return Dashboard.summary(c, p); } },
   'case.list': { perm: 'case.list', fn: function (c, p) { return AfterSales.list(c, p); } },
   'case.getDetail': { perm: 'case.getDetail', fn: function (c, p) { return AfterSales.getDetail(c, p); } },
   'case.create': { perm: 'case.create', fn: function (c, p) { return AfterSales.create(c, p); } },

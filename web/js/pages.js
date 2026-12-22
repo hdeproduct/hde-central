@@ -6,17 +6,28 @@
   };
 
   H.pages.dashboard = function (el) {
-    el.innerHTML = '<div class="page-head"><h1>Dashboard</h1><p class="muted">Ringkasan operasional HDe</p></div><div class="card" id="statusCard">' + H.skeleton(4) + '</div>';
-    H.api('system.getStatus').then(function (s) {
-      var card = document.getElementById('statusCard');
-      if (!card) return;
-      if (!s.initialized || !s.ok) {
-        card.innerHTML = '<div class="banner warn" role="alert">Database belum siap. ' + (H.session.role === 'SUPER_ADMIN' ? 'Jalankan inisialisasi di menu Setup Sistem.' : 'Hubungi Super Admin.') + '</div>';
-        return;
-      }
-      // KPI cards arrive with the order/unit modules (Phase 5); no placeholder numbers are shown.
-      card.innerHTML = H.empty('Belum ada data operasional', 'KPI dan grafik akan tampil setelah order pertama dicatat.');
-    }).catch(function (e) { document.getElementById('statusCard').innerHTML = H.errorState(e.message); });
+    el.innerHTML = '<div class="page-head"><h1>Dashboard</h1><p class="muted">Ringkasan operasional HDe</p></div><div id="dash">' + H.skeleton(6) + '</div>';
+    var E = H.esc;
+    function dist(title, obj, route) {
+      var keys = Object.keys(obj), total = keys.reduce(function (n, k) { return n + obj[k]; }, 0);
+      if (!total) return '<div class="card"><h2>' + E(title) + '</h2>' + '<p class="muted">Belum ada data.</p></div>';
+      return '<div class="card"><h2>' + E(title) + '</h2><ul class="bars">' + keys.sort(function (a, b) { return obj[b] - obj[a]; }).map(function (k) {
+        return '<li><span class="bar-l">' + E(k.replace(/_/g, ' ')) + '</span><span class="bar-t"><span class="bar-f" style="width:' + Math.round(obj[k] / total * 100) + '%"></span></span><span class="bar-n">' + obj[k] + '</span></li>';
+      }).join('') + '</ul></div>';
+    }
+    H.api('dashboard.summary').then(function (d) {
+      var host = document.getElementById('dash'); if (!host) return;
+      var k = d.kpi, cards = [['Order aktif', k.open_orders, 'dari ' + k.total_orders + ' order', 'orders'], ['Unit', k.units, k.delivered_units + ' sudah diterima', 'units'], ['Assembly berjalan', k.assembly_in_progress, '', 'assembly'],
+        ['Menunggu QC', k.qc_pending_units, 'unit selesai rakit', 'qc'], ['Pengiriman aktif', k.deliveries_active, '', 'delivery'], ['Case terbuka', k.open_cases, '', 'aftersales'], ['Garansi aktif', k.active_warranties, '', 'warranty']];
+      var alerts = d.alerts.filter(function (a) { return a.count > 0; });
+      host.innerHTML = '<div class="card"><h2>Perlu perhatian</h2>' + (alerts.length ? '<ul class="alerts">' + alerts.map(function (a) { return '<li><a href="#/' + a.route + '"><strong>' + a.count + '</strong> ' + E(a.label) + '</a></li>'; }).join('') + '</ul>' : '<p class="muted">Tidak ada yang perlu ditindaklanjuti.</p>') + '</div>' +
+        '<div class="kpis">' + cards.map(function (c) { return '<a class="kpi" href="#/' + c[3] + '"><span class="kpi-n">' + c[1] + '</span><span class="kpi-l">' + E(c[0]) + '</span>' + (c[2] ? '<small class="muted">' + E(c[2]) + '</small>' : '') + '</a>'; }).join('') + '</div>' +
+        '<div class="grid2">' + dist('Order per status', d.orders_by_status) + dist('Unit per status assembly', d.units_by_assembly) + dist('Unit per status QC', d.units_by_qc) + dist('Unit per status pengiriman', d.units_by_delivery) + dist('Case per status', d.cases_by_status) + '</div>' +
+        '<p class="muted">Data per ' + E(H.fmtDate(d.as_of)) + '. Peringatan dihitung dari tanggal target/SLA yang tercatat.</p>';
+    }).catch(function (e) {
+      var host = document.getElementById('dash'); if (!host) return;
+      host.innerHTML = '<div class="card">' + (e.code === 'NOT_INITIALIZED' || /belum/i.test(e.message) ? '<div class="banner warn" role="alert">Database belum siap. ' + (H.session.role === 'SUPER_ADMIN' ? 'Jalankan inisialisasi di menu Setup Sistem.' : 'Hubungi Super Admin.') + '</div>' : H.errorState(e.message)) + '</div>';
+    });
   };
 
   H.pages.setup = function (el) {
