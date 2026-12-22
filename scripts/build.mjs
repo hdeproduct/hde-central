@@ -11,12 +11,12 @@ const buildId = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 
 const css = readFileSync(join(web, 'css/app.css'), 'utf8');
 const js = JS.map((f) => readFileSync(join(web, `js/${f}.js`), 'utf8'));
-const html = readFileSync(join(web, 'index.html'), 'utf8');
+const html = readFileSync(join(web, 'index.html'), 'utf8').replace(/\r\n/g, '\n'); // CRLF checkouts (autocrlf) would break the tag replacements below
 if (js.some((s) => /<\/script/i.test(s))) throw new Error('JS contains </script>, cannot inline');
 
 // GAS: everything inlined, API_URL stays empty so google.script.run is used.
 const gas = html
-  .replace('<link rel="manifest" href="manifest.json">\n', '').replace('<link rel="icon" href="assets/icon.svg" type="image/svg+xml">\n', '')
+  .replace('<link rel="manifest" href="manifest.json">\n', '').replace('<link rel="icon" href="assets/icon.svg" type="image/svg+xml">\n', '').replace('<link rel="apple-touch-icon" href="assets/icon-192.png">\n', '')
   .replace('<!--@CSS-->', `<style>${css}</style>`)
   .replace('<!--@JS-->', `<script>${js.join('\n')}</script>`);
 writeFileSync(join(root, 'src/Index.html'), gas);
@@ -34,5 +34,5 @@ writeFileSync(join(dist, 'sw.js'), readFileSync(join(web, 'sw.js'), 'utf8').repl
 writeFileSync(join(dist, 'index.html'), html
   .replace('<!--@CSS-->', '<link rel="stylesheet" href="css/app.css">')
   .replace('<!--@JS-->', JS.map((f) => `<script src="js/${f}.js"></script>`).join('\n')));
-writeFileSync(join(dist, '_headers'), `/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/js/*\n  Cache-Control: public, max-age=300\n/css/*\n  Cache-Control: public, max-age=300\n/assets/*\n  Cache-Control: public, max-age=86400\n`);
+writeFileSync(join(dist, '_headers'), `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/js/*\n  Cache-Control: public, max-age=300\n/css/*\n  Cache-Control: public, max-age=300\n/assets/*\n  Cache-Control: public, max-age=86400\n`);
 console.log(`built: src/Index.html, dist/ (build ${buildId}, apiUrl ${apiUrl ? 'set' : 'EMPTY'})`);
