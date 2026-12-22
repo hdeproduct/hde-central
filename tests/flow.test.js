@@ -17,6 +17,7 @@ function boot() {
     g.run(`Db.insert('M_User',{user_id:newId('USR'),full_name:'${role}',email:'${email}',role_id:'${role}',is_active:true,password_salt:'s',password_hash:TEST_HASH('Passw0rd-12345','s'),must_change_password:false})`);
   }
   const tok = (email, p) => { const r = g.call('auth.login', { email, password: p }); assert.ok(r.success, JSON.stringify(r)); return r.data.token; };
+  g.tempPw = pw;
   g.sa = tok('boss@example.test', pw);
   g.admin = tok('admin@example.test', 'Passw0rd-12345');
   g.lead = tok('lead@example.test', 'Passw0rd-12345');
@@ -145,4 +146,19 @@ test('master data: unique product code, JSON spec validation, audit trail, lead 
   assert.ok(g.call('master.update', { entity: 'product', id: product.product_id, data: { warranty_months: 12, default_specification_json: '{"size":"75"}' } }, g.admin).success);
   assert.equal(g.call('master.create', { entity: 'vendor', data: { vendor_name: 'V' } }, g.lead).error.code, 'FORBIDDEN');
   assert.ok(g.run(`Db.list('T_Activity_Log').some(function(a){return a.reference_id==='${product.product_id}'&&a.field_name==='warranty_months'})`));
+});
+
+test('first login: must change password before anything else, same session then works', () => {
+  const g = boot();
+  const blocked = g.call('order.list', {}, g.sa);
+  assert.equal(blocked.error.code, 'PASSWORD_CHANGE_REQUIRED');
+  assert.ok(g.call('system.getCurrentUser', {}, g.sa).success);
+  assert.equal(g.call('auth.changePassword', { oldPassword: 'wrong-pass-123', newPassword: 'NewPassw0rd-99' }, g.sa).error.code, 'INVALID_CREDENTIALS');
+  assert.equal(g.call('order.list', {}, g.sa).error.code, 'PASSWORD_CHANGE_REQUIRED');
+  assert.equal(g.call('auth.changePassword', { oldPassword: g.tempPw, newPassword: 'short1' }, g.sa).error.code, 'VALIDATION_ERROR');
+  assert.equal(g.call('auth.changePassword', { oldPassword: g.tempPw, newPassword: 'onlyletterspassword' }, g.sa).error.code, 'VALIDATION_ERROR');
+  assert.ok(g.call('auth.changePassword', { oldPassword: g.tempPw, newPassword: 'NewPassw0rd-99' }, g.sa).success);
+  assert.ok(g.call('order.list', {}, g.sa).success, 'same session works after the change');
+  assert.equal(g.call('auth.login', { email: 'boss@example.test', password: g.tempPw }).error.code, 'INVALID_CREDENTIALS');
+  assert.equal(g.call('auth.login', { email: 'boss@example.test', password: 'NewPassw0rd-99' }).data.user.mustChangePassword, false);
 });

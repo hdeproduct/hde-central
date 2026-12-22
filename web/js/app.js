@@ -32,6 +32,25 @@
     });
   }
 
+  function renderChangePassword() {
+    root.innerHTML = '<main class="login"><form class="card" id="pwForm" novalidate><h1>Ganti password</h1><p class="sub">Password sementara harus diganti sebelum Anda melanjutkan.</p>' +
+      '<div class="field"><label for="op">Password saat ini</label><input id="op" type="password" autocomplete="current-password" required></div>' +
+      '<div class="field"><label for="np">Password baru</label><input id="np" type="password" autocomplete="new-password" required><small class="muted">Minimal 10 karakter, mengandung huruf dan angka.</small></div>' +
+      '<div class="field"><label for="np2">Ulangi password baru</label><input id="np2" type="password" autocomplete="new-password" required></div>' +
+      '<div class="field"><div class="err" id="pwErr" role="alert"></div></div><button class="btn primary" type="submit" style="width:100%;justify-content:center">Simpan password</button></form></main>';
+    document.getElementById('pwForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var o = document.getElementById('op').value, n = document.getElementById('np').value, n2 = document.getElementById('np2').value, err = document.getElementById('pwErr'), btn = ev.target.querySelector('.primary');
+      if (!o || !n) { err.textContent = 'Semua kolom wajib diisi.'; return; }
+      if (n !== n2) { err.textContent = 'Password baru dan ulangannya tidak sama.'; return; }
+      err.textContent = ''; btn.disabled = true;
+      H.api('auth.changePassword', { oldPassword: o, newPassword: n }).then(function () { H.session.mustChangePassword = false; H.toast('Password diganti.', 'ok'); renderShell(); })
+        .catch(function (e) { err.textContent = e.message; btn.disabled = false; });
+    });
+  }
+
+  function enter() { if (H.session.mustChangePassword) renderChangePassword(); else renderShell(); }
+
   function renderShell() {
     var u = H.session, r = route();
     var nav = NAV.filter(function (n) { return !n.roles || n.roles.indexOf(u.role) >= 0; }).map(function (n) {
@@ -55,14 +74,14 @@
   function start() {
     if (!H.token.get()) { renderLogin(); return; }
     var p = H.session ? Promise.resolve(H.session) : H.api('system.getCurrentUser');
-    p.then(function (u) { H.session = u; renderShell(); }).catch(function (e) {
+    p.then(function (u) { H.session = u; enter(); }).catch(function (e) {
       if (e.code !== 'UNAUTHENTICATED') H.toast(e.message, 'bad');
       renderLogin(e.code === 'UNAUTHENTICATED' ? e.message : '');
     });
   }
 
   H.onSessionEnd = function () { renderLogin('Sesi berakhir. Silakan login kembali.'); };
-  window.addEventListener('hashchange', function () { if (H.session) renderShell(); });
+  window.addEventListener('hashchange', function () { if (H.session) enter(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !(window.google && google.script)) {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }

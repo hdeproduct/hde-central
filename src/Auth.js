@@ -76,7 +76,7 @@ var Auth = (function () {
     return {};
   }
 
-  function changePassword(ctx, p) {
+  function changePassword(ctx, p, token) {
     requireFields(p, ['oldPassword', 'newPassword']);
     checkPolicy(p.newPassword);
     var u = Db.find('M_User', ctx.userId);
@@ -86,6 +86,8 @@ var Auth = (function () {
     var salt = randomToken();
     Db.update('M_User', u.user_id, { password_salt: salt, password_hash: hashPassword(p.newPassword, salt), must_change_password: false, updated_at: nowIso() });
     auditLog('M_User', u.user_id, 'CHANGE_PASSWORD', '', '', '', 'Password diubah', ctx.email);
+    // Same token keeps working: clear the "must change" flag in the cached session.
+    if (token) CacheService.getScriptCache().put('sess:' + sha256Hex(token), JSON.stringify(Object.assign({}, ctx, { mustChangePassword: false })), Math.min(cfgNum('auth.session_ttl_seconds', 7200), 21600));
     return {};
   }
 

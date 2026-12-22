@@ -6,7 +6,7 @@
 var API_ROUTES = {
   'auth.login': { open: true, fn: function (ctx, p) { return Auth.login(p); } },
   'auth.logout': { perm: null, fn: function (ctx, p, token) { return Auth.logout(token); } },
-  'auth.changePassword': { perm: null, fn: function (ctx, p) { return Auth.changePassword(ctx, p); } },
+  'auth.changePassword': { perm: null, fn: function (ctx, p, token) { return Auth.changePassword(ctx, p, token); } },
   'system.getCurrentUser': { perm: 'system.getCurrentUser', fn: function (ctx) { return ctx; } },
   'system.getStatus': { perm: 'system.getStatus', fn: function () { return getInitializationStatus(); } },
   'system.initialize': { perm: 'system.manage', fn: function (ctx) { return initializeHDeCentral(); } },
@@ -38,6 +38,9 @@ function handleRequest(req) {
     var ctx = null;
     if (!route.open) {
       ctx = Auth.authenticate(req.token);
+      if (ctx.mustChangePassword && ['auth.changePassword', 'auth.logout', 'system.getCurrentUser'].indexOf(req.action) < 0) {
+        throw new AppError('PASSWORD_CHANGE_REQUIRED', 'Anda harus mengganti password terlebih dahulu.', 403);
+      }
       // perm null = any signed-in user.
       if (route.perm && !rbacCan(ctx.role, route.perm)) {
         auditLog('AUTH', ctx.userId, 'FORBIDDEN', '', '', req.action, 'Akses ditolak', ctx.email);
