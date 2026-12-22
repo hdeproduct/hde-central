@@ -188,3 +188,21 @@ function sanitizeFileName(name) {
   var base = String(name == null ? '' : name).split(/[\\/]/).pop().replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+/, '').replace(/_+/g, '_');
   return (base.slice(-80)) || 'file';
 }
+
+// ---- Phase 7: fields from the PO tracking spreadsheet (values taken from its own wording) ----
+ENUM.SEGMENT = ['B2B', 'B2G'];
+ENUM.VENDOR_PAYMENT = ['UNPAID', 'DP_PAID', 'SETTLING', 'PAID'];
+ENUM.VENDOR_STAGE = ['WAITING_CONFIRMATION', 'ON_GOING', 'READY_FOR_QC', 'COMPLETED'];
+ENUM.QC_METHOD = ['ONSITE', 'ONLINE'];
+
+/** Expands "SN-001" .. "SN-005" style ranges: prefix + start..end (zero padded to the start's width) + suffix. */
+function expandSerialRange(prefix, start, end, suffix) {
+  var a = String(start), b = String(end);
+  if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) throw new AppError('VALIDATION_ERROR', 'Nomor awal dan akhir harus angka.');
+  var from = parseInt(a, 10), to = parseInt(b, 10);
+  if (to < from) throw new AppError('VALIDATION_ERROR', 'Nomor akhir tidak boleh lebih kecil dari nomor awal.');
+  if (to - from + 1 > 1000) throw new AppError('VALIDATION_ERROR', 'Maksimal 1000 nomor per rentang.');
+  var out = [];
+  for (var n = from; n <= to; n++) { var d = String(n); while (d.length < a.length) d = '0' + d; out.push(String(prefix || '') + d + String(suffix || '')); }
+  return out;
+}

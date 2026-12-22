@@ -5,12 +5,14 @@
   // Menu visibility is convenience only; the backend enforces every permission.
   var NAV = [
     { id: 'dashboard', label: 'Dashboard' },
-    { group: 'Operasional', id: 'orders', label: 'Order' }, { id: 'units', label: 'Unit & SN' },
+    { group: 'Operasional', id: 'orders', label: 'Order' }, { id: 'tracking', label: 'Tracking PO' }, { id: 'units', label: 'Unit & SN' },
     { id: 'assembly', label: 'Assembly' }, { id: 'qc', label: 'Quality Control' }, { id: 'delivery', label: 'Delivery' },
     { group: 'Purna jual', id: 'aftersales', label: 'After-Sales' }, { id: 'warranty', label: 'Garansi' },
-    { group: 'Data', id: 'master', label: 'Master Data' }, { id: 'reports', label: 'Laporan' },
+    { group: 'Data', id: 'master', label: 'Master Data' }, { id: 'reports', label: 'Laporan' }, { id: 'guide', label: 'Panduan Pengisian' },
     { group: 'Administrasi', id: 'users', label: 'Pengguna', roles: ['SUPER_ADMIN'] }, { id: 'setup', label: 'Setup Sistem', roles: ['SUPER_ADMIN'] }
   ];
+  ICONS.tracking = '<path d="M3 5h18M3 12h18M3 19h18"/><path d="M8 3v4M8 10v4M8 17v4"/>';
+  ICONS.guide = '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h6"/>';
   ICONS.search = '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>';
   ICONS.logout = '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>';
   ICONS.menu = '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>';

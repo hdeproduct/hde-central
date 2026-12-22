@@ -2,6 +2,16 @@
   var E = H.esc;
   var STATUSES = ['RECEIVED', 'VALIDATED', 'CONFIRMED', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED', 'CANCELLED'];
   var PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
+  var PAY = ['UNPAID', 'DP_PAID', 'SETTLING', 'PAID'], STAGE = ['WAITING_CONFIRMATION', 'ON_GOING', 'READY_FOR_QC', 'COMPLETED'];
+  function vendorOpts(vendors) { return H.options(vendors.map(function (v) { return { value: v.vendor_id, label: v.vendor_name }; }), 'Tidak dicatat'); }
+  // Vendor tracking fields shared by the order form (per item) and the item edit dialog.
+  function itemTrackFields(vendors, it) {
+    it = it || {};
+    return [{ name: 'vendor_id', label: 'Vendor', type: 'select', value: it.vendor_id, options: vendorOpts(vendors) }, { name: 'vendor_pic', label: 'PIC vendor', value: it.vendor_pic },
+      { name: 'vendor_payment_status', label: 'Status PO ke vendor', type: 'select', value: it.vendor_payment_status, options: H.options(PAY, 'Tidak dicatat') },
+      { name: 'vendor_stage', label: 'Tahap PO', type: 'select', value: it.vendor_stage, options: H.options(STAGE, 'Tidak dicatat') },
+      { name: 'target_assembly', label: 'Deadline ready QC', type: 'date', value: it.target_assembly }, { name: 'notes', label: 'Hasil follow up / catatan', type: 'textarea', value: it.notes }];
+  }
   var ASSEMBLY = ['INTERNAL', 'VENDOR', 'NONE', 'CONFIGURATION'];
   // Display hint only. The server validates every transition.
   var NEXT = { RECEIVED: ['VALIDATED'], VALIDATED: ['CONFIRMED'], CONFIRMED: ['IN_PROGRESS'], IN_PROGRESS: ['COMPLETED'] };
@@ -98,8 +108,8 @@
 
   function orderForm(el) {
     el.innerHTML = '<div class="page-head"><h1>Order baru</h1><p class="muted"><a href="#/orders">← Kembali ke daftar</a></p></div><div id="formHost" class="card">' + H.skeleton(5) + '</div>';
-    Promise.all([H.api('master.list', { entity: 'customer', activeOnly: true, pageSize: 100 }), H.api('master.list', { entity: 'product', activeOnly: true, pageSize: 100 })]).then(function (r) {
-      var customers = r[0].rows, products = r[1].rows;
+    Promise.all([H.api('master.list', { entity: 'customer', activeOnly: true, pageSize: 100 }), H.api('master.list', { entity: 'product', activeOnly: true, pageSize: 100 }), H.api('master.list', { entity: 'vendor', activeOnly: true, pageSize: 100 })]).then(function (r) {
+      var customers = r[0].rows, products = r[1].rows, vendors = r[2].rows;
       if (!customers.length || !products.length) {
         document.getElementById('formHost').innerHTML = H.empty('Master data belum lengkap', 'Tambahkan ' + (!customers.length ? 'customer' : 'produk') + ' di menu Master Data terlebih dahulu.');
         return;
@@ -107,14 +117,14 @@
       var head = [
         { name: 'customer_id', label: 'Customer', type: 'select', required: true, options: H.options(customers.map(function (c) { return { value: c.customer_id, label: c.customer_name }; }), 'Pilih customer') },
         { name: 'order_date', label: 'Tanggal order', type: 'date', required: true, value: H.today() }, { name: 'target_delivery', label: 'Target delivery', type: 'date' },
-        { name: 'po_number', label: 'No. PO' }, { name: 'sph_number', label: 'No. SPH' }, { name: 'order_source', label: 'Sumber order' },
+        { name: 'po_number', label: 'No. PO' }, { name: 'project_name', label: 'Nama project' }, { name: 'segment', label: 'Segmen', type: 'select', options: H.options(['B2B', 'B2G'], 'Tidak dicatat') }, { name: 'contract_date', label: 'Tanggal kontrak project', type: 'date' }, { name: 'sph_number', label: 'No. SPH' }, { name: 'order_source', label: 'Sumber order' },
         { name: 'sales_name', label: 'Sales' }, { name: 'admin_sales_name', label: 'Admin Sales' },
         { name: 'priority', label: 'Prioritas', type: 'select', value: 'NORMAL', options: H.options(PRIORITIES) },
         { name: 'notes', label: 'Catatan', type: 'textarea' }
       ];
       var prodOpts = H.options(products.map(function (p) { return { value: p.product_id, label: p.product_name + ' (' + p.model + ')' }; }), 'Pilih produk');
       var rowHtml = '<div class="item-row">' + H.fieldHtml({ name: 'product_id', label: 'Produk', type: 'select', options: prodOpts }, 'it') + H.fieldHtml({ name: 'quantity', label: 'Qty', type: 'number', value: 1 }, 'it') +
-        H.fieldHtml({ name: 'assembly_type', label: 'Assembly', type: 'select', options: H.options(ASSEMBLY, 'Sesuai produk') }, 'it') + H.fieldHtml({ name: 'notes', label: 'Catatan item' }, 'it') + '<button type="button" class="btn sm danger" data-rm>Hapus</button></div>';
+        H.fieldHtml({ name: 'assembly_type', label: 'Assembly', type: 'select', options: H.options(ASSEMBLY, 'Sesuai produk') }, 'it') + H.fieldHtml({ name: 'notes', label: 'Hasil follow up / catatan item' }, 'it') + H.fieldHtml({ name: 'vendor_id', label: 'Vendor', type: 'select', options: vendorOpts(vendors) }, 'it') + H.fieldHtml({ name: 'vendor_pic', label: 'PIC vendor' }, 'it') + H.fieldHtml({ name: 'vendor_payment_status', label: 'Status PO ke vendor', type: 'select', options: H.options(PAY, 'Tidak dicatat') }, 'it') + H.fieldHtml({ name: 'vendor_stage', label: 'Tahap PO', type: 'select', options: H.options(STAGE, 'Tidak dicatat') }, 'it') + H.fieldHtml({ name: 'target_assembly', label: 'Deadline ready QC', type: 'date' }, 'it') + '<button type="button" class="btn sm danger" data-rm>Hapus</button></div>';
       document.getElementById('formHost').innerHTML = '<form id="of" novalidate><h2>Informasi order</h2><div class="form-grid">' + head.map(function (f) { return H.fieldHtml(f, 'oh'); }).join('') + '</div>' +
         '<h2>Item order</h2><div id="items">' + rowHtml + '</div><p><button type="button" class="btn" id="addRow">Tambah item</button></p><div class="err" id="ofErr" role="alert"></div>' +
         '<p class="actions"><a class="btn" href="#/orders">Batal</a><button class="btn primary" type="submit">Simpan order</button></p></form>';
@@ -127,7 +137,7 @@
         var err = document.getElementById('ofErr'), btn = ev.target.querySelector('.primary');
         var data = H.readFields(ev.target, head);
         data.items = [].map.call(items.querySelectorAll('.item-row'), function (row) {
-          var o = {}; ['product_id', 'quantity', 'assembly_type', 'notes'].forEach(function (n) { o[n] = row.querySelector('[name="' + n + '"]').value.trim(); }); return o;
+          var o = {}; ['product_id', 'quantity', 'assembly_type', 'notes', 'vendor_id', 'vendor_pic', 'vendor_payment_status', 'vendor_stage', 'target_assembly'].forEach(function (n) { o[n] = row.querySelector('[name="' + n + '"]').value.trim(); }); return o;
         });
         if (!data.customer_id || !data.order_date) { err.textContent = 'Customer dan tanggal order wajib diisi.'; return; }
         if (data.items.some(function (i) { return !i.product_id || !(Number(i.quantity) > 0); })) { err.textContent = 'Setiap item harus memiliki produk dan quantity lebih dari 0.'; return; }
@@ -136,6 +146,47 @@
           .catch(function (e) { err.textContent = e.message; btn.disabled = false; });
       };
     }).catch(function (e) { document.getElementById('formHost').innerHTML = H.errorState(e.message); });
+  }
+
+  function vendorName(d, i) { var v = (d.vendors || []).filter(function (x) { return x.vendor_id === i.vendor_id; })[0]; return v ? v.vendor_name : (i.vendor_id || '-'); }
+
+  function bindItemActions(root, d, reload) {
+    var byId = {}; d.items.forEach(function (i) { byId[i.item_id] = i; });
+    root.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () {
+      var it = byId[b.getAttribute('data-edit')];
+      H.api('master.list', { entity: 'vendor', activeOnly: true, pageSize: 100 }).then(function (r) {
+        H.formDialog('Ubah vendor & tracking item', itemTrackFields(r.rows, it), function (v) {
+          v.item_id = it.item_id; return H.api('order.updateItem', v).then(function () { H.toast('Item diperbarui.', 'ok'); reload(); });
+        }, 'Simpan');
+      }).catch(function (e) { H.toast(e.message, 'bad'); });
+    }; });
+    root.querySelectorAll('[data-sns]').forEach(function (b) { b.onclick = function () {
+      var it = byId[b.getAttribute('data-sns')], free = d.units.filter(function (u) { return u.item_id === it.item_id && !u.serial_number && u.unit_status !== 'CANCELLED'; }).length;
+      if (!free) { H.toast(d.units.some(function (u) { return u.item_id === it.item_id; }) ? 'Semua unit item ini sudah punya Serial Number.' : 'Unit belum dibuat. Konfirmasi order dulu.', 'bad'); return; }
+      H.formDialog('Isi Serial Number massal (' + free + ' unit belum ber-SN)', [
+        { name: 'prefix', label: 'Awalan', hint: 'Mode rentang. Contoh: HDE-AIO-' }, { name: 'start', label: 'Nomor awal', hint: 'Contoh: 001 (nol di depan dipertahankan)' }, { name: 'end', label: 'Nomor akhir', hint: 'Contoh: 005' }, { name: 'suffix', label: 'Akhiran (opsional)' },
+        { name: 'list', label: 'Atau tempel daftar SN', type: 'textarea', hint: 'Satu SN per baris atau dipisah koma. Jika diisi, mode rentang diabaikan.' }],
+        function (v) {
+          var sns;
+          if (v.list && v.list.trim()) sns = v.list.split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+          else {
+            if (!/^\d+$/.test(v.start || '') || !/^\d+$/.test(v.end || '')) return Promise.reject(new Error('Isi nomor awal dan akhir (angka) atau tempel daftar SN.'));
+            var a = v.start.length, n0 = parseInt(v.start, 10), n1 = parseInt(v.end, 10);
+            if (n1 < n0 || n1 - n0 > 999) return Promise.reject(new Error('Rentang tidak valid (maksimal 1000 nomor).'));
+            sns = []; for (var n = n0; n <= n1; n++) { var t = String(n); while (t.length < a) t = '0' + t; sns.push((v.prefix || '') + t + (v.suffix || '')); }
+          }
+          return H.api('unit.assignSerials', { item_id: it.item_id, serials: sns }).then(function (r) { H.toast(r.assigned + ' Serial Number tersimpan.', 'ok'); reload(); });
+        }, 'Simpan SN');
+    }; });
+    root.querySelectorAll('[data-rdy]').forEach(function (b) { b.onclick = function () {
+      var it = byId[b.getAttribute('data-rdy')];
+      H.api('master.list', { entity: 'pic', activeOnly: true, pageSize: 100 }).then(function (r) {
+        if (!r.rows.length) { H.toast('Tambahkan PIC di Master Data terlebih dahulu.', 'bad'); return; }
+        H.formDialog('Tandai semua unit siap QC', [{ name: 'pic_id', label: 'PIC assembly / vendor', type: 'select', required: true, options: H.options(r.rows.map(function (x) { return { value: x.pic_id, label: x.pic_name }; }), 'Pilih PIC') },
+          { name: 'date', label: 'Tanggal selesai', type: 'date', required: true, value: H.today(), hint: 'Assembly semua unit item ini dianggap selesai pada tanggal ini dan Tahap PO menjadi Siap QC.' }],
+          function (v) { v.item_id = it.item_id; return H.api('assembly.readyForQc', v).then(function (x) { H.toast(x.units + ' unit siap QC.', 'ok'); reload(); }); }, 'Tandai siap QC');
+      }).catch(function (e) { H.toast(e.message, 'bad'); });
+    }; });
   }
 
   function orderDetail(el, orderId) {
@@ -166,13 +217,19 @@
       host.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); render(d); }; });
       var body = document.getElementById('tabBody');
       if (tab === 'overview') {
-        var kv = [['Customer', d.customer ? d.customer.customer_name : o.customer_id], ['Tanggal order', H.fmtDate(o.order_date)], ['Target delivery', H.fmtDate(o.target_delivery)], ['No. PO', o.po_number || '-'], ['No. SPH', o.sph_number || '-'],
+        var kv = [['Customer', d.customer ? d.customer.customer_name : o.customer_id], ['Tanggal order', H.fmtDate(o.order_date)], ['Target delivery', H.fmtDate(o.target_delivery)], ['No. PO', o.po_number || '-'], ['Nama project', o.project_name || '-'], ['Segmen', o.segment || '-'], ['Tanggal kontrak', H.fmtDate(o.contract_date)], ['No. SPH', o.sph_number || '-'],
           ['Sumber order', o.order_source || '-'], ['Sales', o.sales_name || '-'], ['Admin Sales', o.admin_sales_name || '-'], ['Dibuat oleh', o.created_by], ['Catatan', o.notes || '-']];
         body.innerHTML = '<dl class="kv">' + kv.map(function (r) { return '<dt>' + E(r[0]) + '</dt><dd>' + E(r[1]) + '</dd>'; }).join('') + '</dl>';
       } else if (tab === 'items') {
         body.innerHTML = H.table([{ key: 'item_id', label: 'Item' }, { key: 'product_name_snapshot', label: 'Produk' }, { key: 'model', label: 'Model' },
           { key: 'quantity', label: 'Qty', render: function (i) { return '<span class="num">' + E(i.quantity) + '</span>'; } }, { key: 'assembly_type', label: 'Assembly' },
-          { key: 'item_status', label: 'Status', render: function (i) { return H.statusBadge(i.item_status); } }], d.items);
+          { key: 'vendor_id', label: 'Vendor', render: function (i) { return E(vendorName(d, i)) + (i.vendor_pic ? '<br><small class="muted">PIC ' + E(i.vendor_pic) + '</small>' : ''); } },
+          { key: 'vendor_payment_status', label: 'Status PO', render: function (i) { return i.vendor_payment_status ? H.statusBadge(i.vendor_payment_status) : '<span class="muted">-</span>'; } },
+          { key: 'vendor_stage', label: 'Tahap PO', render: function (i) { return i.vendor_stage ? H.statusBadge(i.vendor_stage) : '<span class="muted">-</span>'; } },
+          { key: 'target_assembly', label: 'Deadline ready QC', render: function (i) { return E(H.fmtDate(i.target_assembly)); } },
+          { key: 'item_status', label: 'Status', render: function (i) { return H.statusBadge(i.item_status); } },
+          { key: '_a', label: 'Aksi', render: function (i) { return H.canWrite() && i.item_status !== 'CANCELLED' ? '<div class="row-actions"><button class="btn sm" data-edit="' + E(i.item_id) + '">Ubah</button><button class="btn sm" data-sns="' + E(i.item_id) + '">Isi SN massal</button><button class="btn sm" data-rdy="' + E(i.item_id) + '">Siap QC</button></div>' : ''; } }], d.items);
+        bindItemActions(body, d, load);
       } else if (tab === 'units') {
         body.innerHTML = H.table(unitCols(true), d.units, H.empty('Belum ada unit', 'Unit dibuat otomatis saat order dikonfirmasi.'));
         bindUnitActions(body, load);

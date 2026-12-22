@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 - Phase 7 (Paritas spreadsheet PO & QC), 22/12/2026
+- Kolom baru (ditambahkan otomatis oleh `initializeHDeCentral()`): order `project_name segment contract_date`; item `vendor_id vendor_pic vendor_payment_status vendor_stage`; QC `qc_method`; delivery `estimated_arrival sender_name`.
+- API baru: `unit.assignSerials`, `assembly.readyForQc`, `qc.bulkPass` (maks 25 unit per panggilan), `order.listTracking` (dapat dibaca LEAD_PBS). `order.getDetail` kini menyertakan `vendors`.
+- UI: field baru di Order baru dan tab Item (Ubah, Isi SN massal, Siap QC), QC lulus terpilih, Pilih semua + estimasi tiba + PIC pengirim di Delivery, menu Tracking PO (filter, ekspor CSV), menu Panduan Pengisian.
+- Tidak ada impor data. Data diisi manual atau diimpor sendiri oleh tim.
+- Belum: peringatan telat ready-QC/kirim di Dashboard (sudah ada sebagai penanda di Tracking PO).
+
 ## 0.1.0 - Phase 1 (Foundation), 22/12/2026
 - Schema 25 sheet (24 dari spesifikasi + `S_Counter` + kolom tambahan, ditandai komentar di `src/Schema.js`).
 - Initializer idempotent: sheet, header, seed role/kategori/konfigurasi, folder Drive.

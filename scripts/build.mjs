@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const web = join(root, 'web');
-const JS = ['config', 'api', 'ui', 'pages', 'pages-master', 'pages-orders', 'pages-ops', 'pages-after', 'pages-report', 'app'];
+const JS = ['config', 'api', 'ui', 'pages', 'pages-master', 'pages-orders', 'pages-ops', 'pages-after', 'pages-report', 'pages-track', 'app'];
 const apiUrl = process.env.HDE_API_URL || (existsSync(join(root, 'build.config.local.json')) ? JSON.parse(readFileSync(join(root, 'build.config.local.json'), 'utf8')).apiUrl : '');
 const buildId = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 

@@ -48,3 +48,10 @@ Kode error tambahan: `PASSWORD_CHANGE_REQUIRED`, `QC_TEMPLATE_MISSING`.
 ## Phase 5
 - `dashboard.summary`: `{as_of, kpi, alerts[], orders_by_status, units_by_assembly, units_by_qc, units_by_delivery, cases_by_status}`. Dapat dibaca ADMIN_HDE dan LEAD_PBS.
 - Laporan memakai endpoint `*.list` yang ada (hak akses sama). Ekspor dilakukan di klien.
+
+## Phase 7
+- `unit.assignSerials {item_id, serials[]}`: mengisi SN ke unit item yang belum ber-SN, urut `unit_sequence`. Semua-atau-tidak-sama-sekali; SN ganda (dalam daftar atau sudah dipakai) ditolak `DUPLICATE`.
+- `assembly.readyForQc {item_id, pic_id, date?}`: menugaskan dan menyelesaikan assembly semua unit item, lalu `vendor_stage = READY_FOR_QC`.
+- `qc.bulkPass {unit_ids[<=25], inspector_pic_id, inspection_date?, qc_method?}`: membuat inspeksi dan menandai semua item checklist PASS. Hasil `{passed[], failed[{unit_id,message}]}`; satu unit gagal tidak menghentikan yang lain. Butuh template QC aktif.
+- `order.listTracking {q, segment, vendor_stage, vendor_payment_status, order_status, siap_kirim, terlambat, page, pageSize}`: satu baris per item order dengan vendor, QC, SN, pengiriman, garansi, dan penanda `late_ready_qc`, `late_ship`, `can_ship`.
+- Field baru: order `project_name, segment (B2B|B2G), contract_date`; item `vendor_id, vendor_pic, vendor_payment_status (UNPAID|DP_PAID|SETTLING|PAID), vendor_stage (WAITING_CONFIRMATION|ON_GOING|READY_FOR_QC|COMPLETED)`; QC `qc_method (ONSITE|ONLINE)`; delivery `estimated_arrival, sender_name`.

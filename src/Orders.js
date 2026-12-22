@@ -1,5 +1,5 @@
 var Orders = (function () {
-  var HEADER_FIELDS = ['customer_id', 'order_date', 'sales_name', 'admin_sales_name', 'po_number', 'sph_number', 'order_source', 'target_delivery', 'priority', 'notes'];
+  var HEADER_FIELDS = ['customer_id', 'order_date', 'sales_name', 'admin_sales_name', 'po_number', 'sph_number', 'order_source', 'target_delivery', 'priority', 'notes', 'project_name', 'segment', 'contract_date'];
   var SHIPPED = ['ASSIGNED', 'SHIPPED', 'IN_TRANSIT', 'DELIVERED']; // units in an active or finished delivery
 
   function specString(spec, fallback) {
@@ -22,7 +22,18 @@ var Orders = (function () {
       if (h.target_delivery < h.order_date) throw new AppError('VALIDATION_ERROR', 'Target delivery tidak boleh sebelum tanggal order.');
     }
     h.priority = oneOf(h.priority || 'NORMAL', ENUM.PRIORITY, 'Prioritas');
+    if (h.segment) oneOf(h.segment, ENUM.SEGMENT, 'Segmen');
+    if (h.contract_date && !isIsoDate(h.contract_date)) throw new AppError('VALIDATION_ERROR', 'Tanggal kontrak harus berformat YYYY-MM-DD.');
     return h;
+  }
+
+  /** Vendor-side tracking fields of a PO line. Empty means "not recorded yet"; nothing is defaulted. */
+  function vendorFields(tx, raw) {
+    var out = { vendor_id: clip(raw.vendor_id, 60), vendor_pic: clip(raw.vendor_pic, 100), vendor_payment_status: clip(raw.vendor_payment_status, 30), vendor_stage: clip(raw.vendor_stage, 30) };
+    if (out.vendor_id) { var v = tx.find('M_Vendor', out.vendor_id); if (!v || !toBool(v.is_active)) throw new AppError('VALIDATION_ERROR', 'Vendor tidak valid atau tidak aktif.'); }
+    if (out.vendor_payment_status) oneOf(out.vendor_payment_status, ENUM.VENDOR_PAYMENT, 'Status pembayaran vendor');
+    if (out.vendor_stage) oneOf(out.vendor_stage, ENUM.VENDOR_STAGE, 'Tahap PO di vendor');
+    return out;
   }
 
   function cleanItem(tx, raw, orderId, seq, createdAt) {
@@ -34,11 +45,13 @@ var Orders = (function () {
     oneOf(at, ENUM.ASSEMBLY_TYPE, 'Tipe assembly');
     var target = clip(raw.target_assembly, 10);
     if (target && !isIsoDate(target)) throw new AppError('VALIDATION_ERROR', 'Target assembly harus berformat YYYY-MM-DD.');
+    var vend = vendorFields(tx, raw);
     return {
       item_id: orderId + '-I' + pad(seq, 2), order_id: orderId, product_id: prod.product_id, category_id: prod.category_id,
       product_name_snapshot: prod.product_name, model: prod.model, quantity: toPositiveInt(raw.quantity, MAX_QTY_PER_ITEM, 'Quantity'),
       specification_json: specString(raw.specification, prod.default_specification_json), assembly_type: at, target_assembly: target,
-      item_status: 'PENDING', notes: clip(raw.notes, 1000), created_at: createdAt, updated_at: createdAt
+      item_status: 'PENDING', notes: clip(raw.notes, 1000), created_at: createdAt, updated_at: createdAt,
+      vendor_id: vend.vendor_id, vendor_pic: vend.vendor_pic, vendor_payment_status: vend.vendor_payment_status, vendor_stage: vend.vendor_stage
     };
   }
 
@@ -109,6 +122,8 @@ var Orders = (function () {
       if (p.specification !== undefined) patch.specification_json = specString(p.specification);
       if (p.target_assembly !== undefined) { patch.target_assembly = clip(p.target_assembly, 10); if (patch.target_assembly && !isIsoDate(patch.target_assembly)) throw new AppError('VALIDATION_ERROR', 'Target assembly harus berformat YYYY-MM-DD.'); }
       if (p.notes !== undefined) patch.notes = clip(p.notes, 1000);
+      ['vendor_id', 'vendor_pic', 'vendor_payment_status', 'vendor_stage'].forEach(function (k) { if (p[k] !== undefined) patch[k] = p[k]; });
+      if (Object.keys(patch).some(function (k) { return k.indexOf('vendor_') === 0; })) { var vf = vendorFields(tx, Object.assign({}, it, patch)); Object.keys(vf).forEach(function (k) { if (patch[k] !== undefined) patch[k] = vf[k]; }); }
       if (p.item_status !== undefined) {
         oneOf(p.item_status, ENUM.ITEM_STATUS, 'Status item');
         if (p.item_status === 'CANCELLED' && units.some(function (u) { return SHIPPED.indexOf(u.delivery_status) >= 0; })) throw new AppError('INVALID_STATE', 'Item tidak dapat dibatalkan: sebagian unit masuk pengiriman.');
@@ -164,9 +179,9 @@ var Orders = (function () {
     Db.list('T_Unit').forEach(function (u) { if (u.unit_status !== 'CANCELLED') unitCount[u.order_id] = (unitCount[u.order_id] || 0) + 1; });
     var rows = Db.list('T_Order').filter(function (o) {
       return (!p.status || o.order_status === p.status) && (!p.customer_id || o.customer_id === p.customer_id) && (!p.priority || o.priority === p.priority) &&
-        (!p.from || o.order_date >= p.from) && (!p.to || o.order_date <= p.to);
+        (!p.segment || o.segment === p.segment) && (!p.from || o.order_date >= p.from) && (!p.to || o.order_date <= p.to);
     }).map(function (o) { return Object.assign({}, o, { customer_name: customers[o.customer_id] || '', unit_count: unitCount[o.order_id] || 0 }); })
-      .filter(function (o) { return matchesQuery(o, p.q, ['order_id', 'po_number', 'sph_number', 'customer_name', 'sales_name', 'admin_sales_name']); });
+      .filter(function (o) { return matchesQuery(o, p.q, ['order_id', 'po_number', 'sph_number', 'customer_name', 'project_name', 'sales_name', 'admin_sales_name']); });
     rows = sortRows(rows, p.sort || 'order_id', p.dir || 'desc', ['order_id', 'order_date', 'customer_name', 'order_status', 'target_delivery', 'priority']);
     return paginate(rows, p.page, p.pageSize);
   }
@@ -181,7 +196,8 @@ var Orders = (function () {
     items.forEach(function (i) { itemName[i.item_id] = i.product_name_snapshot; });
     units = units.map(function (u) { return Object.assign({}, u, { product_name: itemName[u.item_id] || '' }); });
     var activity = Db.list('T_Activity_Log').filter(function (a) { return a.reference_id === o.order_id || (a.reference_type === 'T_Unit' && units.some(function (u) { return u.unit_id === a.reference_id; })); });
-    return { order: o, customer: Db.find('M_Customer', o.customer_id), items: items, units: units, activity: sortRows(activity, 'timestamp', 'desc', ['timestamp']) };
+    var vendors = Db.list('M_Vendor').filter(function (v) { return items.some(function (i) { return i.vendor_id === v.vendor_id; }); });
+    return { order: o, customer: Db.find('M_Customer', o.customer_id), items: items, vendors: vendors, units: units, activity: sortRows(activity, 'timestamp', 'desc', ['timestamp']) };
   }
 
   /** First operational activity moves a CONFIRMED order to IN_PROGRESS. Call inside Db.tx. */

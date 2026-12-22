@@ -65,6 +65,25 @@
       load();
     }
 
+    // Marks units as passed with every checklist item PASS. Sends 25 units per call; reports each failure.
+    function bulkPass(ids, reload) {
+      listMaster('pic').then(function (pics) {
+        if (!pics.length) { H.toast('Tambahkan PIC di Master Data terlebih dahulu.', 'bad'); return; }
+        H.formDialog('QC lulus untuk ' + ids.length + ' unit', [{ name: 'inspector_pic_id', label: 'Inspektur', type: 'select', required: true, options: opts(pics, 'pic_id', 'pic_name', 'Pilih inspektur') },
+          { name: 'inspection_date', label: 'Tanggal inspeksi', type: 'date', required: true, value: H.today() },
+          { name: 'qc_method', label: 'Metode QC', type: 'select', options: H.options(['ONSITE', 'ONLINE'], 'Tidak dicatat') }],
+          function (d) {
+            var chunks = [], failed = [], passed = 0;
+            for (var i = 0; i < ids.length; i += 25) chunks.push(ids.slice(i, i + 25));
+            return chunks.reduce(function (p, c) {
+              return p.then(function () { return H.api('qc.bulkPass', { unit_ids: c, inspector_pic_id: d.inspector_pic_id, inspection_date: d.inspection_date, qc_method: d.qc_method }).then(function (r) { passed += r.passed.length; failed = failed.concat(r.failed); }); });
+            }, Promise.resolve()).then(function () {
+              H.toast(passed + ' unit lulus QC.' + (failed.length ? ' ' + failed.length + ' gagal: ' + failed.slice(0, 3).map(function (f) { return f.unit_id + ' (' + f.message + ')'; }).join('; ') : ''), failed.length ? 'bad' : 'ok'); reload();
+            });
+          }, 'Tandai lulus semua checklist');
+      }).catch(fail);
+    }
+
     function queue() {
       tools.innerHTML = '<input class="grow" id="q" type="search" placeholder="Cari unit atau order…" aria-label="Cari">' + (can ? '<button class="btn primary" id="assignBtn">Tugaskan terpilih</button>' : '');
       document.getElementById('q').oninput = H.debounce(function (e) { st.q = e.target.value; st.page = 1; load(); }, 300);
@@ -114,17 +133,23 @@
     }
 
     function queue() {
-      tools.innerHTML = '<input class="grow" id="q" type="search" placeholder="Cari unit, SN, order…" aria-label="Cari">';
+      tools.innerHTML = '<input class="grow" id="q" type="search" placeholder="Cari unit, SN, order…" aria-label="Cari">' + (can ? '<button class="btn primary" id="bulkPass" disabled>QC lulus terpilih</button>' : '');
       document.getElementById('q').oninput = H.debounce(function (e) { st.q = e.target.value; st.page = 1; load(); }, 300);
       function load() {
         H.api('qc.getQueue', { q: st.q, page: st.page, pageSize: 25 }).then(function (res) {
           var h = host(); if (!h) return;
-          h.innerHTML = H.table([{ key: 'unit_id', label: 'Unit', render: function (u) { return '<strong class="nowrap">' + E(u.unit_id) + '</strong>'; } }, { key: 'order_id', label: 'Order', render: function (u) { return '<a class="nowrap" href="#/orders/' + E(u.order_id) + '">' + E(u.order_id) + '</a>'; } },
+          h.innerHTML = H.table([{ key: '_s', label: 'Pilih', render: function (u) { return can && !u.reinspection ? '<input type="checkbox" class="pickQ" value="' + E(u.unit_id) + '" aria-label="Pilih ' + E(u.unit_id) + '">' : ''; } }, { key: 'unit_id', label: 'Unit', render: function (u) { return '<strong class="nowrap">' + E(u.unit_id) + '</strong>'; } }, { key: 'order_id', label: 'Order', render: function (u) { return '<a class="nowrap" href="#/orders/' + E(u.order_id) + '">' + E(u.order_id) + '</a>'; } },
             { key: 'product_name', label: 'Produk' }, { key: 'serial_number', label: 'SN' }, { key: 'qc_status', label: 'Status QC', render: function (u) { return H.statusBadge(u.reinspection ? 'FAIL' : 'PENDING') + (u.reinspection ? ' <small class="muted">perlu reinspeksi</small>' : ''); } },
             { key: '_a', label: 'Aksi', render: function (u) { return can ? '<button class="btn sm primary" data-qc="' + E(u.unit_id) + '" data-re="' + (u.reinspection ? 1 : 0) + '">' + (u.reinspection ? 'Reinspeksi' : 'Mulai QC') + '</button>' : ''; } }],
             res.rows, H.empty('Tidak ada unit dalam antrian', 'Unit masuk antrian setelah memiliki Serial Number dan assembly selesai.')) + H.pager(res);
           bindPager(h, st, load);
           h.querySelectorAll('[data-qc]').forEach(function (b) { b.onclick = function () { startInspection(b.getAttribute('data-qc'), b.getAttribute('data-re') === '1'); }; });
+          var bp = document.getElementById('bulkPass');
+          if (bp) {
+            var sync = function () { var n = h.querySelectorAll('.pickQ:checked').length; bp.disabled = !n; bp.textContent = n ? 'QC lulus terpilih (' + n + ')' : 'QC lulus terpilih'; };
+            h.querySelectorAll('.pickQ').forEach(function (c) { c.onchange = sync; }); sync();
+            bp.onclick = function () { bulkPass([].map.call(h.querySelectorAll('.pickQ:checked'), function (c) { return c.value; }), load); };
+          }
         }).catch(function (e) { var h = host(); if (h) h.innerHTML = H.errorState(e.message); });
       }
       load();
@@ -231,7 +256,7 @@
     }
 
     function unitChecks(units) {
-      return units.length ? '<div class="field"><label>Unit (lolos QC)</label>' + units.map(function (u) { return '<label class="inline"><input type="checkbox" class="pickU" value="' + E(u.unit_id) + '"> ' + E(u.unit_id) + ' · ' + E(u.serial_number) + ' · ' + E(u.product_name) + '</label>'; }).join('') + '</div>' : '<p class="muted">Tidak ada unit yang siap dikirim untuk order ini.</p>';
+      return units.length ? '<div class="field"><label>Unit (lolos QC) <button type="button" class="btn sm" data-all>Pilih semua</button></label>' + units.map(function (u) { return '<label class="inline"><input type="checkbox" class="pickU" value="' + E(u.unit_id) + '"> ' + E(u.unit_id) + ' · ' + E(u.serial_number) + ' · ' + E(u.product_name) + '</label>'; }).join('') + '</div>' : '<p class="muted">Tidak ada unit yang siap dikirim untuk order ini.</p>';
     }
 
     var nd = document.getElementById('newDlv');
@@ -240,17 +265,17 @@
         var orders = r[0].rows.concat(r[1].rows);
         if (!orders.length) { H.toast('Belum ada order CONFIRMED atau IN_PROGRESS.', 'bad'); return; }
         var m = H.modal('Pengiriman baru', '<form novalidate>' + H.fieldHtml({ name: 'order_id', label: 'Order', type: 'select', required: true, options: opts(orders, 'order_id', function (o) { return o.order_id + ' · ' + o.customer_name; }, 'Pilih order') }, 'nd') +
-          '<div id="unitBox"></div>' + H.fieldHtml({ name: 'scheduled_date', label: 'Tanggal jadwal', type: 'date', required: true, value: H.today() }, 'nd') + H.fieldHtml({ name: 'courier', label: 'Kurir' }, 'nd') +
+          '<div id="unitBox"></div>' + H.fieldHtml({ name: 'scheduled_date', label: 'Tanggal jadwal', type: 'date', required: true, value: H.today() }, 'nd') + H.fieldHtml({ name: 'courier', label: 'Kurir / ekspedisi' }, 'nd') + H.fieldHtml({ name: 'sender_name', label: 'PIC pengirim' }, 'nd') + H.fieldHtml({ name: 'estimated_arrival', label: 'Estimasi tiba', type: 'date' }, 'nd') +
           H.fieldHtml({ name: 'delivery_address', label: 'Alamat pengiriman', type: 'textarea', hint: 'Kosongkan untuk memakai alamat customer.' }, 'nd') + H.fieldHtml({ name: 'notes', label: 'Catatan' }, 'nd') +
           '<div class="err" id="ndErr" role="alert"></div><p class="actions"><button type="button" class="btn" data-close>Batal</button><button class="btn primary" type="submit">Buat pengiriman</button></p></form>');
         var f = m.el.querySelector('form'); m.el.parentNode.classList.add('wide');
         f.querySelector('[name=order_id]').onchange = function (e) {
           var box = document.getElementById('unitBox'); box.innerHTML = e.target.value ? H.skeleton(3) : '';
-          if (e.target.value) H.api('delivery.getEligibleUnits', { order_id: e.target.value }).then(function (u) { box.innerHTML = unitChecks(u); }).catch(function (x) { box.innerHTML = H.errorState(x.message); });
+          if (e.target.value) H.api('delivery.getEligibleUnits', { order_id: e.target.value }).then(function (u) { box.innerHTML = unitChecks(u); var all = box.querySelector('[data-all]'); if (all) all.onclick = function () { box.querySelectorAll('.pickU').forEach(function (c) { c.checked = true; }); }; }).catch(function (x) { box.innerHTML = H.errorState(x.message); });
         };
         f.onsubmit = function (ev) {
           ev.preventDefault();
-          var err = document.getElementById('ndErr'), d = H.readFields(f, [{ name: 'order_id' }, { name: 'scheduled_date' }, { name: 'courier' }, { name: 'delivery_address' }, { name: 'notes' }]);
+          var err = document.getElementById('ndErr'), d = H.readFields(f, [{ name: 'order_id' }, { name: 'scheduled_date' }, { name: 'courier' }, { name: 'sender_name' }, { name: 'estimated_arrival' }, { name: 'delivery_address' }, { name: 'notes' }]);
           d.unit_ids = [].map.call(f.querySelectorAll('.pickU:checked'), function (c) { return c.value; });
           if (!d.order_id || !d.scheduled_date) { err.textContent = 'Order dan tanggal jadwal wajib diisi.'; return; }
           if (!d.unit_ids.length) { err.textContent = 'Pilih minimal satu unit.'; return; }

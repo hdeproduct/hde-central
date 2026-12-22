@@ -27,6 +27,8 @@ var Delivery = (function () {
     });
   }
 
+  function dateOrEmpty(v, label) { v = clip(v, 10); if (v && !isIsoDate(v)) throw new AppError('VALIDATION_ERROR', label + ' harus berformat YYYY-MM-DD.'); return v; }
+
   function create(ctx, p) {
     requireFields(p, ['order_id', 'scheduled_date']);
     if (!isIsoDate(p.scheduled_date)) throw new AppError('VALIDATION_ERROR', 'Tanggal jadwal harus berformat YYYY-MM-DD.');
@@ -41,7 +43,8 @@ var Delivery = (function () {
       var year = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy');
       var d = { delivery_id: newId('DLV'), order_id: order.order_id, delivery_number: 'HDE-DLV-' + year + '-' + pad(nextCounter(tx, 'DLV-' + year), 6),
         scheduled_date: p.scheduled_date, actual_ship_date: '', courier: clip(p.courier, 100), tracking_number: '', delivery_address: address, delivery_status: 'PREPARATION',
-        received_date: '', receiver_name: '', bast_number: '', notes: clip(p.notes, 1000), created_at: nowIso(), updated_at: nowIso() };
+        received_date: '', receiver_name: '', bast_number: '', notes: clip(p.notes, 1000), created_at: nowIso(), updated_at: nowIso(),
+        estimated_arrival: dateOrEmpty(p.estimated_arrival, 'Estimasi tiba'), sender_name: clip(p.sender_name, 100) };
       tx.insert('T_Delivery', d);
       tx.insertMany('T_Delivery_Item', units.map(function (u) { return { delivery_item_id: newId('DLI'), delivery_id: d.delivery_id, unit_id: u.unit_id, quantity: 1, received_status: 'PENDING', notes: '' }; }));
       units.forEach(function (u) { tx.update('T_Unit', u.unit_id, { delivery_status: 'ASSIGNED', updated_at: nowIso() }); });
@@ -93,6 +96,8 @@ var Delivery = (function () {
       var items = activeItems(tx, d.delivery_id), patch = { delivery_status: to, updated_at: nowIso() };
       if (p.courier !== undefined) patch.courier = clip(p.courier, 100);
       if (p.tracking_number !== undefined) patch.tracking_number = clip(p.tracking_number, 100);
+      if (p.estimated_arrival !== undefined) patch.estimated_arrival = dateOrEmpty(p.estimated_arrival, 'Estimasi tiba');
+      if (p.sender_name !== undefined) patch.sender_name = clip(p.sender_name, 100);
       if (to === 'READY' && !items.length) throw new AppError('VALIDATION_ERROR', 'Pengiriman belum memiliki unit.');
       if (to === 'SHIPPED') {
         if (!p.actual_ship_date || !isIsoDate(p.actual_ship_date)) throw new AppError('VALIDATION_ERROR', 'Tanggal kirim aktual wajib diisi (YYYY-MM-DD).');
