@@ -45,7 +45,7 @@ var Units = (function () {
     Db.list('T_Order').forEach(function (o) { orders[o.order_id] = o; });
     var rows = Db.list('T_Unit').filter(function (u) {
       return (!p.order_id || u.order_id === p.order_id) && (!p.item_id || u.item_id === p.item_id) &&
-        (!p.unit_status || u.unit_status === p.unit_status) && (!p.qc_status || u.qc_status === p.qc_status) && (!p.delivery_status || u.delivery_status === p.delivery_status);
+        (!p.unit_status || u.unit_status === p.unit_status) && (!p.assembly_status || u.assembly_status === p.assembly_status) && (!p.qc_status || u.qc_status === p.qc_status) && (!p.delivery_status || u.delivery_status === p.delivery_status);
     }).map(function (u) {
       var it = items[u.item_id] || {};
       return Object.assign({}, u, { product_name: it.product_name_snapshot || '', model: it.model || '' });

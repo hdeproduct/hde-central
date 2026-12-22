@@ -20,6 +20,17 @@ if (process.argv.includes('--seed')) {
   const prod = c('master.create', { entity: 'product', data: { category_id: cat.category_id, product_code: 'DEMO-1', product_name: 'Contoh Produk', model: 'X1', requires_assembly: false } });
   const o = c('order.create', { customer_id: cus.customer_id, order_date: '2026-12-01', target_delivery: '2026-12-30', po_number: 'PO-CONTOH', items: [{ product_id: prod.product_id, quantity: 3 }] }).order;
   c('order.updateStatus', { order_id: o.order_id, status: 'VALIDATED' }); c('order.updateStatus', { order_id: o.order_id, status: 'CONFIRMED' });
+  const pic = c('master.create', { entity: 'pic', data: { pic_name: 'Budi Teknisi', department: 'Produksi' } });
+  c('master.create', { entity: 'vendor', data: { vendor_name: 'Vendor Contoh' } });
+  const p2 = c('master.create', { entity: 'product', data: { category_id: cat.category_id, product_code: 'DEMO-2', product_name: 'Produk Rakit', model: 'R2', requires_assembly: true, assembly_type_default: 'INTERNAL' } });
+  c('qc.createTemplate', { category_id: cat.category_id, template_name: 'Checklist Contoh', version: '1', effective_date: '2026-01-01', items: [{ item_name: 'Pemeriksaan fisik', inspection_method: 'Visual' }, { item_name: 'Fungsi daya', inspection_method: 'Uji nyala' }, { item_name: 'Aksesori lengkap', is_mandatory: false }] });
+  const o2 = c('order.create', { customer_id: cus.customer_id, order_date: '2026-12-05', target_delivery: '2026-12-28', po_number: 'PO-RAKIT', items: [{ product_id: p2.product_id, quantity: 3 }] }).order;
+  c('order.updateStatus', { order_id: o2.order_id, status: 'VALIDATED' }); c('order.updateStatus', { order_id: o2.order_id, status: 'CONFIRMED' });
+  const us = c('unit.list', { order_id: o2.order_id, sort: 'unit_id', dir: 'asc' }).rows;
+  us.forEach((u, i) => c('unit.updateSerial', { unit_id: u.unit_id, serial_number: 'RK-00' + (i + 1) }));
+  c('assembly.assign', { unit_ids: [us[0].unit_id, us[1].unit_id], pic_id: pic.pic_id, target_date: '2026-12-10', start_date: '2026-12-06' });
+  const asm = c('assembly.list', {}).rows; c('assembly.updateProgress', { assembly_id: asm[0].assembly_id, progress_percent: 60, description: 'Rangka dan panel terpasang', activity_date: '2026-12-07' });
+  c('assembly.complete', { assembly_id: asm[1].assembly_id, completion_date: '2026-12-09' });
 }
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };

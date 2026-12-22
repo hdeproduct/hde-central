@@ -24,3 +24,17 @@ Kode error: `VALIDATION_ERROR`, `DUPLICATE`, `NOT_FOUND`, `INVALID_STATE`, `UNAU
 | `unit.generate`, `unit.updateSerial` | ADMIN_HDE, SUPER_ADMIN | |
 
 Nilai default yang belum ditetapkan bisnis (daftar prioritas, batas 1000 unit per item, format SN 3-64 karakter) ada di `src/Rules.js`.
+
+## Phase 3
+
+| Aksi | Hak akses | Keterangan |
+|------|-----------|------------|
+| `assembly.list`, `assembly.getHistory` | semua role | filter `q, status, assembly_type, vendor_id, order_id, overdue` |
+| `assembly.assign/updateProgress/complete/cancel` | ADMIN_HDE, SUPER_ADMIN | `assign` memakai `{unit_ids, pic_id, vendor_id?, target_date, start_date?}` |
+| `qc.listTemplates/getTemplate/getQueue/list/getDetail/getHistory` | semua role | |
+| `qc.createTemplate/setTemplateActive/createInspection/submitResult` | ADMIN_HDE, SUPER_ADMIN | `submitResult` menerima `result: "CONDITIONAL"` bersama `approved_by` dan `approval_note` |
+| `delivery.list/getDetail/getEligibleUnits` | semua role | |
+| `delivery.create/addUnits/removeUnits/updateStatus/confirmReceived` | ADMIN_HDE, SUPER_ADMIN | DELIVERED dan PARTIAL_DELIVERED hanya lewat `confirmReceived` |
+| `user.list/create/setActive/changeRole/resetPassword` | SUPER_ADMIN | `create` dan `resetPassword` mengembalikan `temporaryPassword` satu kali |
+
+Kode error tambahan: `PASSWORD_CHANGE_REQUIRED`, `QC_TEMPLATE_MISSING`.

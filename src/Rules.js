@@ -4,7 +4,11 @@ var ENUM = {
   // Priority and order_source lists are working defaults; the spec does not define them.
   PRIORITY: ['LOW', 'NORMAL', 'HIGH', 'URGENT'],
   ASSEMBLY_TYPE: ['INTERNAL', 'VENDOR', 'NONE', 'CONFIGURATION'],
-  ITEM_STATUS: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']
+  ITEM_STATUS: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
+  ASSEMBLY_STATUS: ['NOT_STARTED', 'SCHEDULED', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED', 'CANCELLED'],
+  QC_ITEM_RESULT: ['PASS', 'FAIL', 'NOT_APPLICABLE'],
+  QC_RESULT: ['PASS', 'FAIL', 'CONDITIONAL'],
+  DELIVERY_STATUS: ['PREPARATION', 'READY', 'SHIPPED', 'IN_TRANSIT', 'DELIVERED', 'PARTIAL_DELIVERED', 'FAILED', 'CANCELLED']
 };
 var MAX_QTY_PER_ITEM = 1000; // sanity cap against typos; change if a real order exceeds it.
 
@@ -69,6 +73,8 @@ function sortRows(rows, key, dir, allowed) {
   var m = dir === 'asc' ? 1 : -1;
   return rows.slice().sort(function (a, b) {
     var x = a[key], y = b[key];
+    // Sheets may hand numbers back as text; compare numerically when both look numeric.
+    if (x !== '' && y !== '' && x != null && y != null && isFinite(x) && isFinite(y)) { x = Number(x); y = Number(y); }
     if (x === y) return 0;
     return (x > y ? 1 : -1) * m;
   });
@@ -78,4 +84,47 @@ function matchesQuery(row, q, fields) {
   if (!q) return true;
   var needle = String(q).toLowerCase();
   return fields.some(function (f) { return String(row[f] == null ? '' : row[f]).toLowerCase().indexOf(needle) >= 0; });
+}
+
+
+// Delivery. DELIVERED / PARTIAL_DELIVERED are reached only through confirmReceived.
+var DELIVERY_TRANSITIONS = {
+  PREPARATION: ['READY', 'CANCELLED'],
+  READY: ['SHIPPED', 'CANCELLED'],
+  SHIPPED: ['IN_TRANSIT', 'FAILED'],
+  IN_TRANSIT: ['FAILED'],
+  DELIVERED: [], PARTIAL_DELIVERED: [], FAILED: [], CANCELLED: []
+};
+function canDeliveryTransition(from, to) { return (DELIVERY_TRANSITIONS[from] || []).indexOf(to) >= 0; }
+
+/** A unit may enter a delivery only when its QC opened the gate. CONDITIONAL always carries a documented approval (see Qc.submitResult). */
+function deliveryGateOpen(unit) {
+  return (unit.qc_status === 'PASS' || unit.qc_status === 'CONDITIONAL') && unit.delivery_status === 'READY';
+}
+
+function assemblyDone(unit) { return unit.assembly_status === 'COMPLETED' || unit.assembly_status === 'NOT_REQUIRED'; }
+
+/**
+ * Validates a QC submission against the template items and decides the result.
+ * items: [{template_item_id, is_mandatory}], details: [{template_item_id, result, notes}], requested: optional 'CONDITIONAL'.
+ */
+function evaluateQc(items, details, requested) {
+  var byId = {};
+  details.forEach(function (d) { byId[d.template_item_id] = d; });
+  var hasFail = false;
+  items.forEach(function (it) {
+    var d = byId[it.template_item_id], r = d ? String(d.result || '') : '';
+    if (!r) {
+      if (toBool(it.is_mandatory)) throw new AppError('VALIDATION_ERROR', 'Semua item checklist wajib harus diisi.');
+      return;
+    }
+    oneOf(r, ENUM.QC_ITEM_RESULT, 'Hasil item');
+    if (r === 'FAIL') {
+      hasFail = true;
+      if (!String(d.notes || '').trim()) throw new AppError('VALIDATION_ERROR', 'Item FAIL wajib memiliki catatan defect atau tindakan perbaikan.');
+    }
+  });
+  if (requested && requested !== 'CONDITIONAL') throw new AppError('VALIDATION_ERROR', 'Hasil yang boleh diminta hanya CONDITIONAL.');
+  if (requested === 'CONDITIONAL' && !hasFail) throw new AppError('VALIDATION_ERROR', 'CONDITIONAL hanya berlaku jika ada item FAIL.');
+  return { hasFail: hasFail, result: !hasFail ? 'PASS' : (requested === 'CONDITIONAL' ? 'CONDITIONAL' : 'FAIL') };
 }

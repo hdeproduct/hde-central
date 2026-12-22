@@ -5,7 +5,7 @@
     { id: 'dashboard', label: 'Dashboard' }, { id: 'orders', label: 'Order' }, { id: 'units', label: 'Unit & SN' },
     { id: 'assembly', label: 'Assembly' }, { id: 'qc', label: 'Quality Control' }, { id: 'delivery', label: 'Delivery' },
     { id: 'aftersales', label: 'After-Sales' }, { id: 'warranty', label: 'Garansi' }, { id: 'master', label: 'Master Data' },
-    { id: 'reports', label: 'Laporan' }, { id: 'setup', label: 'Setup Sistem', roles: ['SUPER_ADMIN'] }
+    { id: 'reports', label: 'Laporan' }, { id: 'users', label: 'Pengguna', roles: ['SUPER_ADMIN'] }, { id: 'setup', label: 'Setup Sistem', roles: ['SUPER_ADMIN'] }
   ];
   var root = document.getElementById('app');
 

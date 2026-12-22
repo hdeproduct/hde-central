@@ -45,3 +45,15 @@ function nextCounter(tx, key) {
   else tx.insert('S_Counter', { counter_key: key, counter_value: n, updated_at: nowIso() });
   return n;
 }
+
+function todayIso() {
+  return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+}
+
+function activeOnly(row) { return toBool(row.is_active); }
+
+function mapBy(rows, key) {
+  var m = {};
+  rows.forEach(function (r) { m[r[key]] = r; });
+  return m;
+}

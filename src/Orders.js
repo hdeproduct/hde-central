@@ -1,6 +1,6 @@
 var Orders = (function () {
   var HEADER_FIELDS = ['customer_id', 'order_date', 'sales_name', 'admin_sales_name', 'po_number', 'sph_number', 'order_source', 'target_delivery', 'priority', 'notes'];
-  var SHIPPED = ['SHIPPED', 'IN_TRANSIT', 'DELIVERED'];
+  var SHIPPED = ['ASSIGNED', 'SHIPPED', 'IN_TRANSIT', 'DELIVERED']; // units in an active or finished delivery
 
   function specString(spec, fallback) {
     if (spec == null || spec === '') return fallback || '{}';
@@ -111,7 +111,7 @@ var Orders = (function () {
       if (p.notes !== undefined) patch.notes = clip(p.notes, 1000);
       if (p.item_status !== undefined) {
         oneOf(p.item_status, ENUM.ITEM_STATUS, 'Status item');
-        if (p.item_status === 'CANCELLED' && units.some(function (u) { return SHIPPED.indexOf(u.delivery_status) >= 0; })) throw new AppError('INVALID_STATE', 'Item tidak dapat dibatalkan: sebagian unit sudah dikirim.');
+        if (p.item_status === 'CANCELLED' && units.some(function (u) { return SHIPPED.indexOf(u.delivery_status) >= 0; })) throw new AppError('INVALID_STATE', 'Item tidak dapat dibatalkan: sebagian unit masuk pengiriman.');
         patch.item_status = p.item_status;
       }
       patch.updated_at = nowIso();
@@ -144,7 +144,7 @@ var Orders = (function () {
       var note = reason;
       if (to === 'CONFIRMED') note = 'Unit dibuat: ' + Units.generateTx(tx, o, ctx.email);
       if (to === 'CANCELLED') {
-        if (units.some(function (u) { return SHIPPED.indexOf(u.delivery_status) >= 0; })) throw new AppError('INVALID_STATE', 'Order tidak dapat dibatalkan: sebagian unit sudah dikirim.');
+        if (units.some(function (u) { return SHIPPED.indexOf(u.delivery_status) >= 0; })) throw new AppError('INVALID_STATE', 'Order tidak dapat dibatalkan: sebagian unit masuk pengiriman atau sudah dikirim.');
         units.forEach(function (u) { tx.update('T_Unit', u.unit_id, { unit_status: 'CANCELLED', updated_at: nowIso() }); });
         tx.list('T_Order_Item').filter(function (i) { return i.order_id === o.order_id; }).forEach(function (i) { tx.update('T_Order_Item', i.item_id, { item_status: 'CANCELLED', updated_at: nowIso() }); });
       }
@@ -184,5 +184,14 @@ var Orders = (function () {
     return { order: o, customer: Db.find('M_Customer', o.customer_id), items: items, units: units, activity: sortRows(activity, 'timestamp', 'desc', ['timestamp']) };
   }
 
-  return { create: create, update: update, addItem: addItem, updateItem: updateItem, updateStatus: updateStatus, list: list, getDetail: getDetail };
+  /** First operational activity moves a CONFIRMED order to IN_PROGRESS. Call inside Db.tx. */
+  function startIfConfirmedTx(tx, orderId, actor) {
+    var o = tx.find('T_Order', orderId);
+    if (o && o.order_status === 'CONFIRMED') {
+      tx.update('T_Order', orderId, { order_status: 'IN_PROGRESS', updated_at: nowIso() });
+      tx.insert('T_Activity_Log', auditEntry('T_Order', orderId, 'STATUS_CHANGE', 'order_status', 'CONFIRMED', 'IN_PROGRESS', 'Otomatis: aktivitas operasional pertama', actor));
+    }
+  }
+
+  return { startIfConfirmedTx: startIfConfirmedTx, create: create, update: update, addItem: addItem, updateItem: updateItem, updateStatus: updateStatus, list: list, getDetail: getDetail };
 })();

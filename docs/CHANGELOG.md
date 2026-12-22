@@ -16,3 +16,12 @@
 - Frontend: master data, daftar/form/detail order, daftar unit, dialog SN, riwayat unit. Tabel menjadi kartu di mobile.
 - Test: 15 (schema, RBAC, build, dan alur bisnis di atas mock Apps Script).
 - Bug yang ditemukan test dan sudah diperbaiki: nomor order loncat jika validasi item gagal.
+
+## 0.3.0 - Phase 3 (Operational control), 22/12/2026
+- Assembly: penugasan massal (internal, vendor, konfigurasi), log progres tiap perubahan, ON_HOLD wajib kendala, selesai wajib tanggal, batal lalu tugaskan ulang, penanda terlambat.
+- QC: template per kategori (versi tidak dapat diubah, buat versi baru), antrian QC, inspeksi dengan snapshot versi template, checklist wajib, FAIL wajib catatan dan ringkasan defect, reinspeksi bertaut ke QC gagal (riwayat tidak dihapus), CONDITIONAL wajib persetujuan teknis.
+- Delivery gate: hanya unit QC PASS/CONDITIONAL yang dapat dikirim; unit tidak boleh masuk dua pengiriman aktif; partial delivery; konfirmasi penerimaan (tanggal terima dan penerima wajib), unit yang tidak diterima kembali ke gate; pengiriman gagal/batal mengembalikan unit.
+- Order otomatis IN_PROGRESS pada aktivitas operasional pertama.
+- Pengguna: tambah, nonaktifkan, ubah role, reset password (khusus SUPER_ADMIN, password sementara tampil sekali, SUPER_ADMIN aktif terakhir dilindungi).
+- Ganti password wajib pada login pertama (backend memblokir semua aksi lain sampai diganti).
+- Test: 23. Template QC tidak diisi otomatis: checklist resmi harus dibuat oleh perusahaan.

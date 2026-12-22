@@ -8,7 +8,7 @@ const srcDir = fileURLToPath(new URL('../../src/', import.meta.url));
 
 function fmt(d, _tz, pattern) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(d).map((x) => [x.type, x.value]));
-  return pattern.replace("yyyy-MM-dd'T'HH:mm:ssXXX", `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}+07:00`).replace('yyyy', p.year);
+  return pattern.replace("yyyy-MM-dd'T'HH:mm:ssXXX", `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}+07:00`).replace('yyyy-MM-dd', `${p.year}-${p.month}-${p.day}`).replace('yyyy', p.year);
 }
 
 class Sheet {

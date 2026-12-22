@@ -13,7 +13,7 @@ var ROLE_PERMISSIONS = {
   LEAD_PBS: [
     'system.getCurrentUser', 'system.getStatus',
     'dashboard.*', 'report.*', 'audit.*',
-    '*.list', '*.get*'
+    '*.list', '*.list*', '*.get*'
   ]
 };
 

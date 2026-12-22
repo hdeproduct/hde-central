@@ -24,6 +24,12 @@ var Auth = (function () {
     return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   }
 
+  /** One-time password (letters + digits, passes the policy) with its salt and hash. */
+  function newCredentials() {
+    var temp = randomToken().slice(0, 14) + 'a1', salt = randomToken();
+    return { temp: temp, salt: salt, hash: hashPassword(temp, salt) };
+  }
+
   function checkPolicy(pw) {
     if (typeof pw !== 'string' || pw.length < 10) throw new AppError('VALIDATION_ERROR', 'Password minimal 10 karakter.');
     if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) throw new AppError('VALIDATION_ERROR', 'Password harus mengandung huruf dan angka.');
@@ -95,18 +101,17 @@ var Auth = (function () {
   function createInitialSuperAdmin() {
     var email = getProp('INITIAL_ADMIN_EMAIL', true), name = getProp('INITIAL_ADMIN_NAME') || 'Super Admin';
     if (findByEmail(email)) return 'SUPER_ADMIN sudah ada, tidak dibuat ulang.';
-    var temp = randomToken().slice(0, 14) + 'a1';
-    var salt = randomToken();
+    var cred = newCredentials(), temp = cred.temp;
     Db.insert('M_User', {
       user_id: newId('USR'), full_name: name, email: email, role_id: 'SUPER_ADMIN', is_active: true,
-      password_salt: salt, password_hash: hashPassword(temp, salt), must_change_password: true, created_at: nowIso(), updated_at: nowIso()
+      password_salt: cred.salt, password_hash: cred.hash, must_change_password: true, created_at: nowIso(), updated_at: nowIso()
     });
     auditLog('M_User', email, 'CREATE_SUPER_ADMIN', '', '', '', 'Super admin awal dibuat', 'system');
     console.log('Password sementara untuk ' + email + ': ' + temp + ' (wajib diganti saat login pertama)');
     return 'Dibuat. Lihat Execution log untuk password sementara.';
   }
 
-  return { login: login, logout: logout, authenticate: authenticate, changePassword: changePassword, createInitialSuperAdmin: createInitialSuperAdmin };
+  return { newCredentials: newCredentials, findByEmail: findByEmail, login: login, logout: logout, authenticate: authenticate, changePassword: changePassword, createInitialSuperAdmin: createInitialSuperAdmin };
 })();
 
 function createInitialSuperAdmin() { return Auth.createInitialSuperAdmin(); }
