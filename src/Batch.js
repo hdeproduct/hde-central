@@ -36,7 +36,7 @@ var Batch = (function () {
     var units = Db.list('T_Unit').filter(function (u) { return u.item_id === item.item_id && u.unit_status !== 'CANCELLED'; });
     if (!units.length) throw new AppError('INVALID_STATE', 'Item belum memiliki unit. Buat unit dulu.');
     var todo = units.filter(function (u) { return u.assembly_status === 'NOT_STARTED'; }).map(function (u) { return u.unit_id; });
-    if (todo.length) Assembly.assign(ctx, { unit_ids: todo, pic_id: p.pic_id, target_date: date, start_date: date });
+    if (todo.length) Assembly.assign(ctx, { unit_ids: todo, pic_id: p.pic_id, target_date: date, start_date: date, vendor_id: item.vendor_id }); // VENDOR assembly needs the item's vendor
     var asm = Db.list('T_Assembly').filter(function (a) { return todo.indexOf(a.unit_id) >= 0 && ['SCHEDULED', 'IN_PROGRESS', 'ON_HOLD'].indexOf(a.status) >= 0; });
     asm.forEach(function (a) { Assembly.complete(ctx, { assembly_id: a.assembly_id, completion_date: date, description: 'Siap QC (massal)' }); });
     Orders.updateItem(ctx, { item_id: item.item_id, vendor_stage: 'READY_FOR_QC' });

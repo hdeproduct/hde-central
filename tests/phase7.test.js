@@ -72,3 +72,11 @@ test('delivery stores estimated arrival and sender', () => {
   assert.equal((row.delivery || row).sender_name, 'Rudi');
   assert.equal((row.delivery || row).estimated_arrival, '2026-12-23');
 });
+
+test('readyForQc works for VENDOR assembly using the item vendor, and says so when the vendor is missing', () => {
+  const w = world(2, 'VENDOR');
+  const item = w.units[0].item_id;
+  assert.equal(code(w.A('assembly.readyForQc', { item_id: item, pic_id: w.pic.pic_id })), 'VALIDATION_ERROR');
+  ok(w.A('order.updateItem', { item_id: item, vendor_id: w.vendor.vendor_id }));
+  assert.equal(ok(w.A('assembly.readyForQc', { item_id: item, pic_id: w.pic.pic_id })).completed, 2);
+});

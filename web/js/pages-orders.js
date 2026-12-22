@@ -10,7 +10,7 @@
     return [{ name: 'vendor_id', label: 'Vendor', type: 'select', value: it.vendor_id, options: vendorOpts(vendors) }, { name: 'vendor_pic', label: 'PIC vendor', value: it.vendor_pic },
       { name: 'vendor_payment_status', label: 'Status PO ke vendor', type: 'select', value: it.vendor_payment_status, options: H.options(PAY, 'Tidak dicatat') },
       { name: 'vendor_stage', label: 'Tahap PO', type: 'select', value: it.vendor_stage, options: H.options(STAGE, 'Tidak dicatat') },
-      { name: 'target_assembly', label: 'Deadline ready QC', type: 'date', value: it.target_assembly }, { name: 'notes', label: 'Hasil follow up / catatan', type: 'textarea', value: it.notes }];
+      { name: 'target_assembly', label: 'Deadline ready QC', type: 'date', value: String(it.target_assembly || '').slice(0, 10) }, { name: 'notes', label: 'Hasil follow up / catatan', type: 'textarea', value: it.notes }];
   }
   var ASSEMBLY = ['INTERNAL', 'VENDOR', 'NONE', 'CONFIGURATION'];
   // Display hint only. The server validates every transition.
