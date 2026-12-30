@@ -5,6 +5,10 @@
  */
 var API_ROUTES = {
   'auth.login': { open: true, fn: function (ctx, p) { return Auth.login(p); } },
+  'auth.config': { open: true, fn: function (ctx, p) { return Auth.publicConfig(); } },
+  'auth.googleLogin': { open: true, fn: function (ctx, p) { return Auth.googleLogin(p); } },
+  'auth.forgotPassword': { open: true, fn: function (ctx, p) { return Auth.forgotPassword(p); } },
+  'auth.resetPassword': { open: true, fn: function (ctx, p) { return Auth.resetPassword(p); } },
   'auth.logout': { perm: null, fn: function (ctx, p, token) { return Auth.logout(token); } },
   'auth.changePassword': { perm: null, fn: function (ctx, p, token) { return Auth.changePassword(ctx, p, token); } },
   'system.getCurrentUser': { perm: 'system.getCurrentUser', fn: function (ctx) { return ctx; } },

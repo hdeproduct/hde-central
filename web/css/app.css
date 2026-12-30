@@ -210,3 +210,9 @@ input[type=file]::file-selector-button{margin-right:10px;padding:7px 13px;border
 }
 @media print{.topbar,.sidebar,.mobile-bottom-nav,.toolbar,.no-print{display:none!important}.app-body{padding-left:0!important}.main-content{padding:0}.card{border:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.banner.ok{background:var(--ok-bg,#E8F6EE);border-color:#BFE3CF;color:#17623A}
+.auth-links{margin-top:14px;text-align:center;font-size:13px}
+.auth-google{margin-top:16px}.auth-google #googleBtn{display:flex;justify-content:center;min-height:44px}
+.auth-or{display:flex;align-items:center;gap:12px;margin-bottom:14px;color:var(--muted);font-size:12px}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--border)}

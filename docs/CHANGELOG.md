@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - Login Google dan lupa password, 30/12/2026
+- `auth.googleLogin`: ID token Google (Google Identity Services di PWA) diverifikasi ke `oauth2.googleapis.com/tokeninfo` (aud, iss, exp, email_verified), lalu dicocokkan dengan M_User aktif. Tidak ada pendaftaran sendiri. Aktif setelah Script Property `GOOGLE_CLIENT_ID` diisi.
+- `auth.forgotPassword` / `auth.resetPassword`: tautan email sekali pakai, berlaku 30 menit, maksimal 3 permintaan per jam per email, jawaban selalu sama (tidak membocorkan email terdaftar). Butuh scope `script.send_mail`.
+- `resetPasswordFromEditor()`: pemulihan darurat dari editor GAS lewat Script Property `RESET_PASSWORD_EMAIL`.
+- CSP `_headers` mengizinkan `accounts.google.com/gsi`.
+
 ## 0.6.0 - Phase 7 (Paritas spreadsheet PO & QC), 22/12/2026
 - Kolom baru (ditambahkan otomatis oleh `initializeHDeCentral()`): order `project_name segment contract_date`; item `vendor_id vendor_pic vendor_payment_status vendor_stage`; QC `qc_method`; delivery `estimated_arrival sender_name`.
 - API baru: `unit.assignSerials`, `assembly.readyForQc`, `qc.bulkPass` (maks 25 unit per panggilan), `order.listTracking` (dapat dibaca LEAD_PBS). `order.getDetail` kini menyertakan `vendors`.

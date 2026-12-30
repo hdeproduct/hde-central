@@ -33,7 +33,8 @@
       '<div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>' +
       '<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>' +
       '<div class="field"><div class="err" id="loginErr" role="alert"></div></div>' +
-      '<button class="btn primary btn-block" id="loginBtn" type="submit">Masuk</button><p class="auth-footer">Akses hanya untuk pengguna yang didaftarkan Super Admin.</p></form></main>';
+      '<button class="btn primary btn-block" id="loginBtn" type="submit">Masuk</button><p class="auth-links"><a href="#/forgot" id="forgotLink">Lupa password?</a></p>' +
+      '<div id="googleBox" class="auth-google" hidden><div class="auth-or"><span>atau</span></div><div id="googleBtn"></div></div><p class="auth-footer">Akses hanya untuk pengguna yang didaftarkan Super Admin.</p></form></main>';
     document.getElementById('loginForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var email = document.getElementById('email').value.trim(), pw = document.getElementById('password').value;
@@ -43,6 +44,67 @@
       H.api('auth.login', { email: email, password: pw }).then(function (d) {
         H.token.set(d.token); H.session = d.user; start();
       }).catch(function (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Masuk'; });
+    });
+    document.getElementById('forgotLink').onclick = function (ev) { ev.preventDefault(); renderForgot(document.getElementById('email').value.trim()); };
+    setupGoogle();
+  }
+
+  // Google sign-in runs only on the PWA (the GAS-hosted page cannot load Google's script) and only once GOOGLE_CLIENT_ID is configured.
+  function setupGoogle() {
+    if (!H.config.API_URL || (window.google && google.script)) return;
+    H.api('auth.config').then(function (c) {
+      if (!c.googleClientId) return;
+      var box = document.getElementById('googleBox'); if (!box) return;
+      var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      sc.onload = function () {
+        google.accounts.id.initialize({ client_id: c.googleClientId, callback: function (resp) {
+          var err = document.getElementById('loginErr'); if (err) err.textContent = '';
+          H.api('auth.googleLogin', { credential: resp.credential }).then(function (d) { H.token.set(d.token); H.session = d.user; start(); })
+            .catch(function (e) { var x = document.getElementById('loginErr'); if (x) x.textContent = e.message; });
+        } });
+        box.hidden = false;
+        google.accounts.id.renderButton(document.getElementById('googleBtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'id', width: 300 });
+      };
+      document.head.appendChild(sc);
+    }).catch(function () {});
+  }
+
+  function authCard(id, title, sub, body) {
+    root.innerHTML = '<main class="auth-shell"><form class="auth-card" id="' + id + '" novalidate><div class="auth-brand"><div class="brand-logo">HC</div><div><h1>' + title + '</h1><p>' + sub + '</p></div></div>' + body + '</form></main>';
+    return document.getElementById(id);
+  }
+
+  function renderForgot(email) {
+    var f = authCard('fpForm', 'Lupa password', 'Kami kirim tautan atur ulang ke email Anda.',
+      '<div class="field"><label for="fpEmail">Email terdaftar</label><input id="fpEmail" type="email" autocomplete="username" required value="' + H.esc(email || '') + '"></div>' +
+      '<div class="field"><div class="err" id="fpErr" role="alert"></div><div id="fpOk"></div></div>' +
+      '<button class="btn primary btn-block" type="submit">Kirim tautan</button><p class="auth-links"><a href="#/" id="backLogin">Kembali ke login</a></p>');
+    document.getElementById('backLogin').onclick = function (ev) { ev.preventDefault(); renderLogin(); };
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var em = document.getElementById('fpEmail').value.trim(), err = document.getElementById('fpErr'), btn = f.querySelector('.primary');
+      if (!em) { err.textContent = 'Email wajib diisi.'; return; }
+      err.textContent = ''; btn.disabled = true;
+      H.api('auth.forgotPassword', { email: em }).then(function () {
+        document.getElementById('fpOk').innerHTML = '<div class="banner ok" role="status">Jika email terdaftar, tautan atur ulang sudah dikirim dan berlaku 30 menit. Periksa juga folder spam.</div>';
+        btn.textContent = 'Kirim ulang';
+      }).catch(function (e) { err.textContent = e.message; }).then(function () { btn.disabled = false; });
+    });
+  }
+
+  function renderReset(email, token) {
+    var f = authCard('rsForm', 'Atur ulang password', 'Buat password baru untuk ' + H.esc(email) + '.',
+      '<div class="field"><label for="rp">Password baru</label><input id="rp" type="password" autocomplete="new-password" required><small class="muted">Minimal 10 karakter, mengandung huruf dan angka.</small></div>' +
+      '<div class="field"><label for="rp2">Ulangi password baru</label><input id="rp2" type="password" autocomplete="new-password" required></div>' +
+      '<div class="field"><div class="err" id="rsErr" role="alert"></div></div><button class="btn primary btn-block" type="submit">Simpan password</button>');
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var n = document.getElementById('rp').value, n2 = document.getElementById('rp2').value, err = document.getElementById('rsErr'), btn = f.querySelector('.primary');
+      if (!n) { err.textContent = 'Password baru wajib diisi.'; return; }
+      if (n !== n2) { err.textContent = 'Password baru dan ulangannya tidak sama.'; return; }
+      err.textContent = ''; btn.disabled = true;
+      H.api('auth.resetPassword', { email: email, token: token, newPassword: n }).then(function () { renderLogin('Password berhasil diubah. Silakan masuk dengan password baru.'); })
+        .catch(function (e) { err.textContent = e.message; btn.disabled = false; });
     });
   }
 
@@ -131,6 +193,12 @@
   });
 
   function start() {
+    var rs = /^#\/reset\?email=([^&]+)&token=([0-9a-f]+)$/.exec(location.hash);
+    if (rs) { // the link is single-use: drop it from the address bar and history entry
+      var em = decodeURIComponent(rs[1]), tk = rs[2];
+      history.replaceState(null, '', location.pathname + location.search);
+      H.token.clear(); H.session = null; renderReset(em, tk); return;
+    }
     if (!H.token.get()) { renderLogin(); return; }
     var p = H.session ? Promise.resolve(H.session) : H.api('system.getCurrentUser');
     p.then(function (u) { H.session = u; enter(); }).catch(function (e) {

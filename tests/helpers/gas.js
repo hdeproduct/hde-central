@@ -50,10 +50,13 @@ export function createGas() {
     deleteSheet: (s) => sheets.splice(sheets.indexOf(s), 1)
   };
   const root = { getFoldersByName: (n) => { const m = folders.filter((x) => !x.parent && x.name === n); let i = 0; return { hasNext: () => i < m.length, next: () => mkFolder.wrap(m[i++]) }; } };
+  const mails = [], hooks = { fetch: () => ({ code: 400, body: {} }) };
   const ctx = {
     console,
     SpreadsheetApp: { openById: () => ss },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+    UrlFetchApp: { fetch: (url) => { const r = hooks.fetch(url); return { getResponseCode: () => r.code, getContentText: () => JSON.stringify(r.body) }; } },
+    MailApp: { sendEmail: (m) => { mails.push(m); } },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) || null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     DriveApp: { getFileById: (id) => { const f = files.get(id); if (!f) throw new Error('nf'); return { getBlob: () => ({ getBytes: () => f.bytes }) }; }, getRootFolder: () => root, createFolder: (n) => mkFolder(n, null), getFolderById: (id) => { const f = folders.find((x) => x.id === id); if (!f) throw new Error('not found'); return mkFolder.wrap(f); } },
@@ -71,5 +74,5 @@ export function createGas() {
   vm.createContext(ctx);
   for (const f of readdirSync(srcDir).filter((x) => x.endsWith('.js') && !x.includes('example')).sort()) vm.runInContext(readFileSync(srcDir + f, 'utf8'), ctx, { filename: f });
   const call = (action, payload, token) => JSON.parse(ctx.apiDispatch(JSON.stringify({ action, payload, token })));
-  return { ctx, sheets, folders, files, call, run: (code) => vm.runInContext(code, ctx) };
+  return { ctx, sheets, folders, files, mails, hooks, call, run: (code) => vm.runInContext(code, ctx) };
 }

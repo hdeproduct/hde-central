@@ -1,6 +1,7 @@
 /**
- * App-level authentication. The web app runs as ANYONE_ANONYMOUS, so Google identity
- * is not available: users are registered in M_User and sign in with email + password.
+ * App-level authentication. The web app runs as ANYONE_ANONYMOUS, so Session.getActiveUser is not available:
+ * users are registered in M_User and sign in with email + password, or with a Google ID token (Google Identity
+ * Services in the PWA) that this backend verifies and matches to a registered, active M_User. No self-registration.
  * shortcut: a deactivated user keeps a live session until it expires (<= session_ttl_seconds); upgrade by tracking sessions per user.
  */
 var Auth = (function () {
@@ -61,13 +62,89 @@ var Auth = (function () {
       throw new AppError('INVALID_CREDENTIALS', 'Email atau password salah.', 401);
     }
     cache.remove(lockKey);
+    return startSession(u, 'Login berhasil', false);
+  }
+
+  function startSession(u, note, skipForcedChange) {
     var ttl = Math.min(cfgNum('auth.session_ttl_seconds', 7200), 21600);
     var token = randomToken();
     var user = publicUser(u);
-    cache.put('sess:' + sha256Hex(token), JSON.stringify(user), ttl);
+    if (skipForcedChange) user.mustChangePassword = false;
+    CacheService.getScriptCache().put('sess:' + sha256Hex(token), JSON.stringify(user), ttl);
     Db.update('M_User', u.user_id, { last_login_at: nowIso() });
-    auditLog('AUTH', u.user_id, 'LOGIN', '', '', '', 'Login berhasil', u.email);
+    auditLog('AUTH', u.user_id, 'LOGIN', '', '', '', note, u.email);
     return { token: token, expiresInSeconds: ttl, user: user };
+  }
+
+  /** Public settings the login screen needs. The Google client ID is public by design. */
+  function publicConfig() { return { googleClientId: getProp('GOOGLE_CLIENT_ID') || '' }; }
+
+  /** Verifies a Google ID token with Google's tokeninfo endpoint, then signs in the matching registered user. */
+  function googleLogin(p) {
+    requireFields(p, ['credential']);
+    var clientId = getProp('GOOGLE_CLIENT_ID');
+    if (!clientId) throw new AppError('NOT_CONFIGURED', 'Login Google belum diaktifkan.', 400);
+    var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(p.credential)), { muteHttpExceptions: true });
+    var info;
+    try { info = JSON.parse(res.getContentText()); } catch (e) { info = null; }
+    var valid = res.getResponseCode() === 200 && info && info.aud === clientId && String(info.email_verified) === 'true' &&
+      /^(https:\/\/)?accounts\.google\.com$/.test(String(info.iss)) && Number(info.exp) * 1000 > Date.now() && info.email;
+    if (!valid) throw new AppError('INVALID_CREDENTIALS', 'Login Google tidak valid. Coba lagi.', 401);
+    var u = findByEmail(info.email);
+    if (!u || !toBool(u.is_active)) {
+      auditLog('AUTH', String(info.email).toLowerCase(), 'LOGIN_FAILED', '', '', '', 'Login Google ditolak: akun tidak terdaftar atau nonaktif', 'anonymous');
+      throw new AppError('INVALID_CREDENTIALS', 'Akun Google ' + info.email + ' belum terdaftar di HDe Central. Hubungi Super Admin.', 403);
+    }
+    return startSession(u, 'Login Google berhasil', true);
+  }
+
+  var RESET_MINUTES = 30;
+
+  /** Always answers the same way, so it cannot be used to find out which emails are registered. */
+  function forgotPassword(p) {
+    requireFields(p, ['email']);
+    var email = String(p.email).trim().toLowerCase(), cache = CacheService.getScriptCache();
+    var generic = { sent: true };
+    var rlKey = 'rl:' + sha256Hex(email), n = Number(cache.get(rlKey) || 0);
+    if (n >= 3) return generic;
+    cache.put(rlKey, String(n + 1), 3600);
+    var u = findByEmail(email);
+    if (!u || !toBool(u.is_active)) return generic;
+    var token = randomToken();
+    cache.put('reset:' + sha256Hex(email), sha256Hex(token), RESET_MINUTES * 60);
+    var base = getProp('APP_URL') || 'https://hde-central.pages.dev';
+    var link = base.replace(/\/$/, '') + '/#/reset?email=' + encodeURIComponent(email) + '&token=' + token;
+    MailApp.sendEmail({ to: u.email, subject: 'HDe Central: atur ulang password',
+      body: 'Halo ' + u.full_name + ',\n\nKami menerima permintaan atur ulang password HDe Central.\nBuka tautan ini dalam ' + RESET_MINUTES + ' menit:\n' + link +
+        '\n\nJika bukan Anda yang meminta, abaikan email ini. Password Anda tidak berubah.' });
+    auditLog('M_User', u.user_id, 'RESET_REQUESTED', '', '', '', 'Permintaan atur ulang password', u.email);
+    return generic;
+  }
+
+  function resetPassword(p) {
+    requireFields(p, ['email', 'token', 'newPassword']);
+    checkPolicy(p.newPassword);
+    var email = String(p.email).trim().toLowerCase(), cache = CacheService.getScriptCache(), key = 'reset:' + sha256Hex(email);
+    var stored = cache.get(key), u = findByEmail(email);
+    if (!stored || stored !== sha256Hex(String(p.token)) || !u || !toBool(u.is_active)) throw new AppError('INVALID_TOKEN', 'Tautan atur ulang tidak valid atau sudah kedaluwarsa. Minta tautan baru.', 400);
+    cache.remove(key);
+    cache.remove('fail:' + sha256Hex(email));
+    var salt = randomToken();
+    Db.update('M_User', u.user_id, { password_salt: salt, password_hash: hashPassword(p.newPassword, salt), must_change_password: false, updated_at: nowIso() });
+    auditLog('M_User', u.user_id, 'RESET_PASSWORD', '', '', '', 'Password diatur ulang lewat email', u.email);
+    return {};
+  }
+
+  /** Editor-run recovery: set Script Property RESET_PASSWORD_EMAIL, run this, read the one-time password in the execution log. */
+  function resetPasswordFromEditor() {
+    var email = getProp('RESET_PASSWORD_EMAIL', true), u = findByEmail(email);
+    if (!u) return 'Email tidak terdaftar: ' + email;
+    var cred = newCredentials();
+    Db.update('M_User', u.user_id, { password_salt: cred.salt, password_hash: cred.hash, must_change_password: true, is_active: true, updated_at: nowIso() });
+    CacheService.getScriptCache().remove('fail:' + sha256Hex(String(email).toLowerCase()));
+    auditLog('M_User', u.user_id, 'RESET_PASSWORD_EDITOR', '', '', '', 'Password diatur ulang dari editor', 'system');
+    console.log('Password sementara untuk ' + email + ': ' + cred.temp + ' (wajib diganti saat login). Hapus Script Property RESET_PASSWORD_EMAIL setelah selesai.');
+    return 'Selesai. Lihat Execution log untuk password sementara.';
   }
 
   function authenticate(token) {
@@ -111,7 +188,8 @@ var Auth = (function () {
     return 'Dibuat. Lihat Execution log untuk password sementara.';
   }
 
-  return { newCredentials: newCredentials, findByEmail: findByEmail, login: login, logout: logout, authenticate: authenticate, changePassword: changePassword, createInitialSuperAdmin: createInitialSuperAdmin };
+  return { newCredentials: newCredentials, findByEmail: findByEmail, login: login, googleLogin: googleLogin, publicConfig: publicConfig, forgotPassword: forgotPassword, resetPassword: resetPassword, resetPasswordFromEditor: resetPasswordFromEditor, logout: logout, authenticate: authenticate, changePassword: changePassword, createInitialSuperAdmin: createInitialSuperAdmin };
 })();
 
 function createInitialSuperAdmin() { return Auth.createInitialSuperAdmin(); }
+function resetPasswordFromEditor() { return Auth.resetPasswordFromEditor(); }
