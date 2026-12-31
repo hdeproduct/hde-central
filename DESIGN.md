@@ -30,7 +30,6 @@ Desktop (1366) dan HP (390), tanpa scroll ke samping. Tabel berubah jadi kartu d
 - 2026-12-31 — Pengiriman punya rute: langsung ke end user, ke Mabel (transit), atau dari Mabel ke end user; daftar "Barang di Mabel" ditampilkan — transit dan pengiriman bertahap terjadi di bisnis ini.
 - 2026-12-31 — Tahap vendor: Order ke vendor, SPK turun, Rakit, QC, Siap kirim — dikonfirmasi pemilik.
 - 2026-12-31 — Nomor PI dan PO vendor berupa teks dan tanggal, file unggahan opsional — jawaban pemilik.
-
 - 2026-12-31 — Halaman PO dibangun: daftar + tab Barang di Mabel, PO baru, satu halaman kerja per PO (barang, tahap vendor, pengiriman, Mabel, dokumen, riwayat) — mengikuti alur yang disetujui pemilik. Dokumen PO dilipat (opsional) agar pekerjaan utama ada di atas.
 - 2026-12-31 — Edit bersamaan ditolak dengan pesan jelas dan halaman di belakang dialog dimuat ulang; tanpa penguncian — jawaban pemilik.
 - 2026-12-31 — Pembatalan PO wajib beralasan — jawaban pemilik.
