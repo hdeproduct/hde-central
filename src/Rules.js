@@ -206,3 +206,5 @@ function expandSerialRange(prefix, start, end, suffix) {
   for (var n = from; n <= to; n++) { var d = String(n); while (d.length < a.length) d = '0' + d; out.push(String(prefix || '') + d + String(suffix || '')); }
   return out;
 }
+ENUM.STOCK_POOL = ['SALE', 'REPLACEMENT'];
+ENUM.STOCK_OUT_REASON = ['SOLD', 'REPLACEMENT', 'ADJUSTMENT', 'OTHER'];

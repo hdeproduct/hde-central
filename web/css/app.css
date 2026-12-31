@@ -216,3 +216,5 @@ input[type=file]::file-selector-button{margin-right:10px;padding:7px 13px;border
 .auth-google{margin-top:16px}.auth-google #googleBtn{display:flex;justify-content:center;min-height:44px}
 .auth-or{display:flex;align-items:center;gap:12px;margin-bottom:14px;color:var(--muted);font-size:12px}
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--border)}
+
+.stock-totals{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);margin:0 0 var(--s3);color:var(--muted);font-size:13px}.stock-totals strong{color:var(--navy-800);font-size:16px;margin-left:6px}

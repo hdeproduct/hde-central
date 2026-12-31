@@ -8,7 +8,7 @@ var ROLE_PERMISSIONS = {
   ADMIN_HDE: [
     'system.getCurrentUser', 'system.getStatus',
     'dashboard.*', 'order.*', 'unit.*', 'assembly.*', 'qc.*', 'delivery.*', 'case.*', 'warranty.*',
-    'document.*', 'report.*', 'master.*'
+    'document.*', 'report.*', 'master.*', 'stock.*'
   ],
   LEAD_PBS: [
     'system.getCurrentUser', 'system.getStatus',

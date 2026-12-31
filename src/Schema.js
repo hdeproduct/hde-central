@@ -11,7 +11,7 @@ var SCHEMA = (function () {
     // ---- master ----
     t('M_Product_Category', 'category_id', 'category_id category_code category_name description is_active'),
     t('M_Product', 'product_id',
-      'product_id category_id product_code product_name brand model requires_assembly assembly_type_default warranty_months qc_template_id default_specification_json is_active created_at updated_at',
+      'product_id category_id product_code product_name brand model requires_assembly assembly_type_default warranty_months qc_template_id default_specification_json is_active created_at updated_at min_stock_sale min_stock_replacement',
       [['category_id', 'M_Product_Category'], ['qc_template_id', 'M_QC_TEMPLATE']]),
     t('M_Customer', 'customer_id', 'customer_id customer_name customer_type address city contact_person phone email is_active'),
     t('M_Vendor', 'vendor_id', 'vendor_id vendor_name vendor_type contact_person phone email address is_active'),
@@ -36,6 +36,12 @@ var SCHEMA = (function () {
     t('T_Unit', 'unit_id',
       'unit_id item_id order_id serial_number product_id unit_sequence unit_status assembly_status qc_status delivery_status warranty_start warranty_end created_at updated_at',
       [['item_id', 'T_Order_Item'], ['order_id', 'T_Order'], ['product_id', 'M_Product']]),
+    // Office stock, one row per physical unit (serial number). Counts are derived from rows; T_Stock_Move is the append-only history.
+    t('T_Stock_Unit', 'stock_id',
+      'stock_id product_id serial_number pool stock_status received_date received_note out_date out_reason out_note out_order_id out_case_id created_at updated_at',
+      [['product_id', 'M_Product'], ['out_order_id', 'T_Order'], ['out_case_id', 'T_AfterSales']]),
+    t('T_Stock_Move', 'move_id', 'move_id stock_id product_id serial_number move_type from_pool to_pool move_date reason order_id case_id actor created_at',
+      [['stock_id', 'T_Stock_Unit'], ['product_id', 'M_Product']]),
     // ---- operational ----
     t('T_Assembly', 'assembly_id',
       'assembly_id unit_id assembly_type vendor_id pic_id start_date target_date completion_date status progress_percent blocker notes created_at updated_at',

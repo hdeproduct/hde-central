@@ -127,3 +127,11 @@ PK: `counter_key`
 
 `counter_key`, `counter_value`, `updated_at`
 
+
+## T_Stock_Unit
+`stock_id, product_id, serial_number, pool (SALE|REPLACEMENT), stock_status (IN_STOCK|OUT), received_date, received_note, out_date, out_reason, out_note, out_order_id, out_case_id, created_at, updated_at`. FK: product_id, out_order_id, out_case_id.
+
+## T_Stock_Move
+`move_id, stock_id, product_id, serial_number, move_type (IN|OUT|TRANSFER), from_pool, to_pool, move_date, reason, order_id, case_id, actor, created_at`. Hanya bertambah; tidak pernah diubah atau dihapus.
+
+`M_Product` mendapat kolom `min_stock_sale` dan `min_stock_replacement`.

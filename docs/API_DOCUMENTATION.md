@@ -55,3 +55,11 @@ Kode error tambahan: `PASSWORD_CHANGE_REQUIRED`, `QC_TEMPLATE_MISSING`.
 - `qc.bulkPass {unit_ids[<=25], inspector_pic_id, inspection_date?, qc_method?}`: membuat inspeksi dan menandai semua item checklist PASS. Hasil `{passed[], failed[{unit_id,message}]}`; satu unit gagal tidak menghentikan yang lain. Butuh template QC aktif.
 - `order.listTracking {q, segment, vendor_stage, vendor_payment_status, order_status, siap_kirim, terlambat, page, pageSize}`: satu baris per item order dengan vendor, QC, SN, pengiriman, garansi, dan penanda `late_ready_qc`, `late_ship`, `can_ship`.
 - Field baru: order `project_name, segment (B2B|B2G), contract_date`; item `vendor_id, vendor_pic, vendor_payment_status (UNPAID|DP_PAID|SETTLING|PAID), vendor_stage (WAITING_CONFIRMATION|ON_GOING|READY_FOR_QC|COMPLETED)`; QC `qc_method (ONSITE|ONLINE)`; delivery `estimated_arrival, sender_name`.
+
+## Stok (0.8.0)
+- `stock.receive {product_id, pool (SALE|REPLACEMENT), serials[<=300], date?, note?}`: unit masuk. Semua-atau-tidak-sama-sekali. SN yang sudah ada di stok ditolak `DUPLICATE`; SN yang pernah keluar dan dimasukkan lagi memakai baris lamanya.
+- `stock.issue {stock_ids[<=100], out_reason (SOLD|REPLACEMENT|ADJUSTMENT|OTHER), note?, date?, order_id?, case_id?}`: unit keluar. Unit yang tidak lagi `IN_STOCK` ditolak `INVALID_STATE` dan tidak ada yang berubah.
+- `stock.transfer {stock_ids[<=100], to_pool, date?, note?}`: pindah kelompok, total tidak berubah.
+- `stock.setMin {product_id, min_stock_sale, min_stock_replacement}`: stok minimum per kelompok (bilangan bulat >= 0).
+- `stock.listSummary {q, low, page, pageSize}`: per produk `sale, replacement, total, out, min_*, low_sale, low_replacement` plus `totals`.
+- `stock.listUnits {q, product_id, pool, stock_status, page, pageSize}` dan `stock.listMoves {q, product_id, stock_id, move_type, page, pageSize}`.

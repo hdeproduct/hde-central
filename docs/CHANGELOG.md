@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 - Stok kantor per Serial Number, 31/12/2026
+- Tabel baru `T_Stock_Unit` (satu baris per unit fisik: produk, SN, kelompok `SALE|REPLACEMENT`, status `IN_STOCK|OUT`) dan `T_Stock_Move` (riwayat masuk/keluar/pindah, hanya bertambah). Kolom baru `M_Product.min_stock_sale`, `min_stock_replacement`. Dibuat oleh `initializeHDeCentral()`; data lama tidak diubah.
+- API: `stock.receive` (maks 300 SN), `stock.issue` (maks 100, alasan `SOLD|REPLACEMENT|ADJUSTMENT|OTHER`, catatan wajib untuk ADJUSTMENT dan OTHER, tautan opsional `order_id`/`case_id`), `stock.transfer`, `stock.setMin`, `stock.listSummary`, `stock.listUnits`, `stock.listMoves`. ADMIN_HDE dapat menulis, LEAD_PBS hanya membaca (`list*`).
+- Total dihitung dari baris unit, bukan disimpan. SN unik di seluruh stok (tanpa beda huruf besar/kecil). Unit yang kembali ke kantor memakai baris yang sama.
+- UI: menu Stok (Ringkasan, Unit & SN, Riwayat). Stok tidak terhubung otomatis ke Order, Delivery, atau Purna jual: barang keluar dicatat manual.
+
 ## 0.7.0 - Login Google dan lupa password, 30/12/2026
 - `auth.googleLogin`: ID token Google (Google Identity Services di PWA) diverifikasi ke `oauth2.googleapis.com/tokeninfo` (aud, iss, exp, email_verified), lalu dicocokkan dengan M_User aktif. Tidak ada pendaftaran sendiri. Aktif setelah Script Property `GOOGLE_CLIENT_ID` diisi.
 - `auth.forgotPassword` / `auth.resetPassword`: tautan email sekali pakai, berlaku 30 menit, maksimal 3 permintaan per jam per email, jawaban selalu sama (tidak membocorkan email terdaftar). Butuh scope `script.send_mail`.
