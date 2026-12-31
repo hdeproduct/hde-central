@@ -190,9 +190,9 @@ function sanitizeFileName(name) {
 }
 
 // ---- Phase 7: fields from the PO tracking spreadsheet (values taken from its own wording) ----
-ENUM.SEGMENT = ['B2B', 'B2G'];
+ENUM.SEGMENT = ['B2B', 'B2G', 'B2C'];
 ENUM.VENDOR_PAYMENT = ['UNPAID', 'DP_PAID', 'SETTLING', 'PAID'];
-ENUM.VENDOR_STAGE = ['WAITING_CONFIRMATION', 'ON_GOING', 'READY_FOR_QC', 'COMPLETED'];
+ENUM.VENDOR_STAGE = ['WAITING_CONFIRMATION', 'SPK_ISSUED', 'ON_GOING', 'READY_FOR_QC', 'COMPLETED'];
 ENUM.QC_METHOD = ['ONSITE', 'ONLINE'];
 
 /** Expands "SN-001" .. "SN-005" style ranges: prefix + start..end (zero padded to the start's width) + suffix. */
@@ -208,3 +208,4 @@ function expandSerialRange(prefix, start, end, suffix) {
 }
 ENUM.STOCK_POOL = ['SALE', 'REPLACEMENT'];
 ENUM.STOCK_OUT_REASON = ['SOLD', 'REPLACEMENT', 'ADJUSTMENT', 'OTHER'];
+ENUM.DELIVERY_ROUTE = ['DIRECT', 'TO_MABEL', 'FROM_MABEL']; // vendor -> end user, vendor -> Mabel (transit), Mabel -> end user

@@ -135,3 +135,6 @@ PK: `counter_key`
 `move_id, stock_id, product_id, serial_number, move_type (IN|OUT|TRANSFER), from_pool, to_pool, move_date, reason, order_id, case_id, actor, created_at`. Hanya bertambah; tidak pernah diubah atau dihapus.
 
 `M_Product` mendapat kolom `min_stock_sale` dan `min_stock_replacement`.
+
+## Tambahan 0.9.0
+`T_Order`: `pi_number, pi_date`. `T_Order_Item`: `vendor_po_number, qty_customer`. `T_Delivery`: `route (DIRECT|TO_MABEL|FROM_MABEL; kosong = DIRECT)`. `T_Unit`: `location (kosong | MABEL)`; `unit_status` dapat bernilai `STOCKED` (unit sudah masuk Stok dan tidak lagi bagian PO).

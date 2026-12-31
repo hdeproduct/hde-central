@@ -27,6 +27,29 @@ var Stock = (function () {
     });
   }
 
+  /** Core of "barang masuk": call inside Db.tx. sns must already be normalized and free of duplicates. */
+  function receiveTx(tx, ctx, p, sns, date) {
+    if (!tx.find('M_Product', p.product_id)) throw new AppError('NOT_FOUND', 'Produk tidak ditemukan.', 404);
+    var known = {};
+    tx.list('T_Stock_Unit').forEach(function (r) { known[String(r.serial_number).toUpperCase()] = r; });
+    var fresh = [], moves = [], now = nowIso();
+    sns.forEach(function (s) {
+      var old = known[s];
+      if (old && old.stock_status === 'IN_STOCK') throw new AppError('DUPLICATE', 'Serial Number ' + s + ' sudah ada di stok.');
+      if (old && old.product_id !== p.product_id) throw new AppError('DUPLICATE', 'Serial Number ' + s + ' tercatat untuk produk lain.');
+      if (old) { // came back to the office: reuse its row so the history stays on one record
+        tx.update('T_Stock_Unit', old.stock_id, { pool: p.pool, stock_status: 'IN_STOCK', received_date: date, received_note: p.note || '', out_date: '', out_reason: '', out_note: '', out_order_id: '', out_case_id: '', updated_at: now });
+        moves.push(move(ctx, old, 'IN', '', p.pool, date, p.note));
+      } else {
+        var row = { stock_id: newId('STK'), product_id: p.product_id, serial_number: s, pool: p.pool, stock_status: 'IN_STOCK', received_date: date, received_note: p.note || '', created_at: now, updated_at: now };
+        fresh.push(row);
+        moves.push(move(ctx, row, 'IN', '', p.pool, date, p.note));
+      }
+    });
+    tx.insertMany('T_Stock_Unit', fresh);
+    tx.insertMany('T_Stock_Move', moves);
+  }
+
   function receive(ctx, p) {
     requireFields(p, ['product_id', 'pool']);
     oneOf(p.pool, ENUM.STOCK_POOL, 'Kelompok stok');
@@ -34,28 +57,7 @@ var Stock = (function () {
     if (p.serials.length > MAX_IN) throw new AppError('VALIDATION_ERROR', 'Maksimal ' + MAX_IN + ' Serial Number per proses.');
     var date = pickDate(p), sns = p.serials.map(normalizeSerial), seen = {};
     sns.forEach(function (s) { if (seen[s]) throw new AppError('DUPLICATE', 'Serial Number ganda dalam daftar: ' + s + '.'); seen[s] = true; });
-    return Db.tx(function (tx) {
-      if (!tx.find('M_Product', p.product_id)) throw new AppError('NOT_FOUND', 'Produk tidak ditemukan.', 404);
-      var known = {};
-      tx.list('T_Stock_Unit').forEach(function (r) { known[String(r.serial_number).toUpperCase()] = r; });
-      var fresh = [], moves = [], now = nowIso();
-      sns.forEach(function (s) {
-        var old = known[s];
-        if (old && old.stock_status === 'IN_STOCK') throw new AppError('DUPLICATE', 'Serial Number ' + s + ' sudah ada di stok.');
-        if (old && old.product_id !== p.product_id) throw new AppError('DUPLICATE', 'Serial Number ' + s + ' tercatat untuk produk lain.');
-        if (old) { // came back to the office: reuse its row so the history stays on one record
-          tx.update('T_Stock_Unit', old.stock_id, { pool: p.pool, stock_status: 'IN_STOCK', received_date: date, received_note: p.note || '', out_date: '', out_reason: '', out_note: '', out_order_id: '', out_case_id: '', updated_at: now });
-          moves.push(move(ctx, old, 'IN', '', p.pool, date, p.note));
-        } else {
-          var row = { stock_id: newId('STK'), product_id: p.product_id, serial_number: s, pool: p.pool, stock_status: 'IN_STOCK', received_date: date, received_note: p.note || '', created_at: now, updated_at: now };
-          fresh.push(row);
-          moves.push(move(ctx, row, 'IN', '', p.pool, date, p.note));
-        }
-      });
-      tx.insertMany('T_Stock_Unit', fresh);
-      tx.insertMany('T_Stock_Move', moves);
-      return { received: sns.length };
-    });
+    return Db.tx(function (tx) { receiveTx(tx, ctx, p, sns, date); return { received: sns.length }; });
   }
 
   function issue(ctx, p) {
@@ -152,5 +154,5 @@ var Stock = (function () {
     return paginate(sortRows(rows, 'created_at', 'desc', ['created_at']), p.page, p.pageSize);
   }
 
-  return { receive: receive, issue: issue, transfer: transfer, setMin: setMin, listSummary: listSummary, listUnits: listUnits, listMoves: listMoves };
+  return { receiveTx: receiveTx, pickDate: pickDate, receive: receive, issue: issue, transfer: transfer, setMin: setMin, listSummary: listSummary, listUnits: listUnits, listMoves: listMoves };
 })();

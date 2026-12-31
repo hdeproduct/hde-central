@@ -63,3 +63,11 @@ Kode error tambahan: `PASSWORD_CHANGE_REQUIRED`, `QC_TEMPLATE_MISSING`.
 - `stock.setMin {product_id, min_stock_sale, min_stock_replacement}`: stok minimum per kelompok (bilangan bulat >= 0).
 - `stock.listSummary {q, low, page, pageSize}`: per produk `sale, replacement, total, out, min_*, low_sale, low_replacement` plus `totals`.
 - `stock.listUnits {q, product_id, pool, stock_status, page, pageSize}` dan `stock.listMoves {q, product_id, stock_id, move_type, page, pageSize}`.
+
+## PO (0.9.0)
+- `po.create {customer_id, po_number, order_date?, segment?, pi_number?, pi_date?, project_name?, target_delivery?, sales_name?, notes?, items[{product_id, quantity (order ke vendor), qty_customer (<= quantity, default = quantity), vendor_id?, vendor_po_number?, specification?}]}`: menyimpan, memvalidasi, dan mengonfirmasi PO dalam satu transaksi, lalu membuat unit sebanyak `quantity`. Baris yang punya vendor mulai di tahap `WAITING_CONFIRMATION`. Hasil `{order_id}`.
+- `po.addItem {order_id, ...item}`: menambah barang pada PO yang sudah berjalan; unitnya dibuat langsung.
+- `po.list {q, segment, status, open, page, pageSize}`: satu baris per PO dengan hitungan unit (`units_total, qc_pass, in_delivery, delivered, at_mabel, stocked`) dan `late_ship`.
+- `po.get {order_id}`: PO, pemesan, barang dengan hitungan (`sn_filled, assembled, qc_pass, ready_to_ship, in_delivery, delivered, at_mabel, stocked, surplus`), pengiriman (dengan `route`, `serials`), dan riwayat.
+- `po.listAtMabel {order_id?, q, page, pageSize}`: unit yang menunggu di Mabel. `po.toStock {unit_ids[<=100], pool, date?, note?}`: unit di Mabel yang sudah lolos QC masuk Stok.
+- Kunci optimistis: kirim `expected_updated_at` (nilai `updated_at` yang sedang ditampilkan) pada `order.update`, `order.updateItem`, `order.updateStatus`. Tidak cocok: `CONFLICT`. Batas: `updated_at` beresolusi 1 detik.

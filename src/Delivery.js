@@ -11,7 +11,7 @@ var Delivery = (function () {
   }
 
   /** Validates that every unit belongs to the order and passed the delivery gate. Returns the unit rows. */
-  function gateUnits(tx, orderId, unitIds) {
+  function gateUnits(tx, orderId, unitIds, route) {
     if (!Array.isArray(unitIds) || !unitIds.length) throw new AppError('VALIDATION_ERROR', 'Pilih minimal satu unit.');
     if (unitIds.length > 200) throw new AppError('VALIDATION_ERROR', 'Maksimal 200 unit per pengiriman.');
     var seen = {};
@@ -19,7 +19,10 @@ var Delivery = (function () {
       if (seen[id]) throw new AppError('VALIDATION_ERROR', 'Unit dipilih dua kali: ' + id);
       seen[id] = true;
       var u = tx.find('T_Unit', id);
-      if (!u || u.order_id !== orderId || u.unit_status === 'CANCELLED') throw new AppError('VALIDATION_ERROR', 'Unit tidak valid untuk order ini: ' + id);
+      if (!u || u.order_id !== orderId || u.unit_status === 'CANCELLED' || u.unit_status === 'STOCKED') throw new AppError('VALIDATION_ERROR', 'Unit tidak valid untuk order ini: ' + id);
+      var atMabel = u.location === 'MABEL';
+      if (route === 'FROM_MABEL' && !atMabel) throw new AppError('INVALID_STATE', 'Unit ' + id + ' belum ada di Mabel.');
+      if (route !== 'FROM_MABEL' && atMabel) throw new AppError('INVALID_STATE', 'Unit ' + id + ' sedang ada di Mabel. Kirim dengan rute Dari Mabel ke end user.');
       if (!deliveryGateOpen(u)) {
         throw new AppError('INVALID_STATE', 'Unit ' + id + ' belum boleh dikirim' + (u.delivery_status === 'READY' ? '.' : (u.qc_status === 'PASS' || u.qc_status === 'CONDITIONAL' ? ' (sudah masuk pengiriman).' : ' (belum lolos QC).')));
       }
@@ -36,15 +39,16 @@ var Delivery = (function () {
       var order = tx.find('T_Order', p.order_id);
       if (!order) throw new AppError('NOT_FOUND', 'Order tidak ditemukan.', 404);
       if (ORDER_OK.indexOf(order.order_status) < 0) throw new AppError('INVALID_STATE', 'Order tidak dalam status yang dapat dikirim.');
-      var units = gateUnits(tx, order.order_id, p.unit_ids);
+      var route = p.route ? oneOf(p.route, ENUM.DELIVERY_ROUTE, 'Rute pengiriman') : 'DIRECT';
+      var units = gateUnits(tx, order.order_id, p.unit_ids, route);
       var cust = tx.find('M_Customer', order.customer_id);
-      var address = clip(p.delivery_address || (cust && cust.address), 500);
+      var address = clip(p.delivery_address || (route === 'TO_MABEL' ? 'Kantor CV Mabel Solusi Mandiri' : cust && cust.address), 500);
       if (!address) throw new AppError('VALIDATION_ERROR', 'Alamat pengiriman wajib diisi.');
       var year = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy');
       var d = { delivery_id: newId('DLV'), order_id: order.order_id, delivery_number: 'HDE-DLV-' + year + '-' + pad(nextCounter(tx, 'DLV-' + year), 6),
         scheduled_date: p.scheduled_date, actual_ship_date: '', courier: clip(p.courier, 100), tracking_number: '', delivery_address: address, delivery_status: 'PREPARATION',
-        received_date: '', receiver_name: '', bast_number: '', notes: clip(p.notes, 1000), created_at: nowIso(), updated_at: nowIso(),
-        estimated_arrival: dateOrEmpty(p.estimated_arrival, 'Estimasi tiba'), sender_name: clip(p.sender_name, 100) };
+        received_date: '', receiver_name: clip(p.receiver_name, 150), bast_number: '', notes: clip(p.notes, 1000), created_at: nowIso(), updated_at: nowIso(),
+        estimated_arrival: dateOrEmpty(p.estimated_arrival, 'Estimasi tiba'), sender_name: clip(p.sender_name, 100), route: route };
       tx.insert('T_Delivery', d);
       tx.insertMany('T_Delivery_Item', units.map(function (u) { return { delivery_item_id: newId('DLI'), delivery_id: d.delivery_id, unit_id: u.unit_id, quantity: 1, received_status: 'PENDING', notes: '' }; }));
       units.forEach(function (u) { tx.update('T_Unit', u.unit_id, { delivery_status: 'ASSIGNED', updated_at: nowIso() }); });
@@ -61,7 +65,7 @@ var Delivery = (function () {
       var d = tx.find('T_Delivery', p.delivery_id);
       if (!d) throw new AppError('NOT_FOUND', 'Pengiriman tidak ditemukan.', 404);
       if (EDITABLE.indexOf(d.delivery_status) < 0) throw new AppError('INVALID_STATE', 'Unit hanya dapat diubah saat PREPARATION atau READY.');
-      var units = gateUnits(tx, d.order_id, p.unit_ids);
+      var units = gateUnits(tx, d.order_id, p.unit_ids, d.route || 'DIRECT');
       tx.insertMany('T_Delivery_Item', units.map(function (u) { return { delivery_item_id: newId('DLI'), delivery_id: d.delivery_id, unit_id: u.unit_id, quantity: 1, received_status: 'PENDING', notes: '' }; }));
       units.forEach(function (u) { tx.update('T_Unit', u.unit_id, { delivery_status: 'ASSIGNED', updated_at: nowIso() }); });
       tx.insertMany('T_Activity_Log', units.map(function (u) { return auditEntry('T_Unit', u.unit_id, 'DELIVERY_ASSIGNED', 'delivery_status', 'READY', 'ASSIGNED', d.delivery_number, ctx.email); }));
@@ -135,7 +139,8 @@ var Delivery = (function () {
         (ok ? got : missed).push({ item: i, notes: v ? clip(v.notes, 500) : '' });
       });
       if (!got.length) throw new AppError('VALIDATION_ERROR', 'Tidak ada unit yang diterima. Gunakan status FAILED untuk pengiriman gagal.');
-      got.forEach(function (g) { tx.update('T_Delivery_Item', g.item.delivery_item_id, { received_status: 'RECEIVED', notes: g.notes }); tx.update('T_Unit', g.item.unit_id, { delivery_status: 'DELIVERED', updated_at: nowIso() }); });
+      var transit = d.route === 'TO_MABEL'; // arrived at Mabel: units go back to the delivery gate, waiting to be shipped on or put into stock
+      got.forEach(function (g) { tx.update('T_Delivery_Item', g.item.delivery_item_id, { received_status: 'RECEIVED', notes: g.notes }); tx.update('T_Unit', g.item.unit_id, transit ? { delivery_status: 'READY', location: 'MABEL', updated_at: nowIso() } : { delivery_status: 'DELIVERED', location: '', updated_at: nowIso() }); });
       missed.forEach(function (m) { tx.update('T_Delivery_Item', m.item.delivery_item_id, { received_status: 'NOT_RECEIVED', notes: m.notes }); tx.update('T_Unit', m.item.unit_id, { delivery_status: 'READY', updated_at: nowIso() }); });
       var to = missed.length ? 'PARTIAL_DELIVERED' : 'DELIVERED';
       var after = tx.update('T_Delivery', d.delivery_id, { delivery_status: to, received_date: p.received_date, receiver_name: clip(p.receiver_name, 150), bast_number: clip(p.bast_number, 100), updated_at: nowIso() }).after;
@@ -147,8 +152,8 @@ var Delivery = (function () {
 
   function eligibleUnits(ctx, p) {
     requireFields(p, ['order_id']);
-    var items = mapBy(Db.list('T_Order_Item'), 'item_id');
-    return Db.list('T_Unit').filter(function (u) { return u.order_id === p.order_id && deliveryGateOpen(u) && u.unit_status !== 'CANCELLED'; })
+    var items = mapBy(Db.list('T_Order_Item'), 'item_id'), fromMabel = p.route === 'FROM_MABEL';
+    return Db.list('T_Unit').filter(function (u) { return u.order_id === p.order_id && deliveryGateOpen(u) && u.unit_status !== 'CANCELLED' && u.unit_status !== 'STOCKED' && (u.location === 'MABEL') === fromMabel; })
       .map(function (u) { var it = items[u.item_id] || {}; return Object.assign({}, u, { product_name: it.product_name_snapshot || '', model: it.model || '' }); });
   }
 

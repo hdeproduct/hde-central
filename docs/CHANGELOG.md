@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 - Halaman kerja PO, 31/12/2026
+- Menu **PO** (paling atas di Operasional): daftar PO, PO baru, satu halaman per PO (barang, tahap vendor, SN, QC, pengiriman, bukti terima, dokumen, riwayat), dan tab **Barang di Mabel**. Menu lama (Order, Tracking PO, Unit & SN, Assembly, QC, Delivery) tidak diubah dan tetap berfungsi.
+- Kolom baru (ditambahkan oleh `initializeHDeCentral()`): order `pi_number pi_date`; item `vendor_po_number qty_customer` (jumlah dipesan end user; `quantity` tetap jumlah order ke vendor, selisihnya sisa untuk stok); delivery `route` (`DIRECT|TO_MABEL|FROM_MABEL`); unit `location` (`MABEL` saat transit). Tahap vendor baru `SPK_ISSUED`. Segmen `B2C`. Dokumen order bertipe `PI` dan `VENDOR_PO`.
+- API: `po.create` (PO langsung dikonfirmasi, unit dibuat, satu transaksi), `po.addItem`, `po.list`, `po.get`, `po.listAtMabel`, `po.toStock`. `delivery.create` menerima `route` dan `receiver_name`; `delivery.getEligibleUnits` menerima `route`. Unit yang tiba di Mabel (`TO_MABEL`) kembali ke gerbang pengiriman dengan `location = MABEL`; `po.toStock` memasukkannya ke Stok per SN dan mengeluarkannya dari PO (`unit_status = STOCKED`).
+- Edit bersamaan: `order.update`, `order.updateItem`, `order.updateStatus` menerima `expected_updated_at`; bila data sudah diubah pengguna lain, ditolak dengan `CONFLICT` (409).
+- Pembatalan PO wajib beralasan (aturan lama, kini ada di dialognya).
+
 ## 0.8.0 - Stok kantor per Serial Number, 31/12/2026
 - Tabel baru `T_Stock_Unit` (satu baris per unit fisik: produk, SN, kelompok `SALE|REPLACEMENT`, status `IN_STOCK|OUT`) dan `T_Stock_Move` (riwayat masuk/keluar/pindah, hanya bertambah). Kolom baru `M_Product.min_stock_sale`, `min_stock_replacement`. Dibuat oleh `initializeHDeCentral()`; data lama tidak diubah.
 - API: `stock.receive` (maks 300 SN), `stock.issue` (maks 100, alasan `SOLD|REPLACEMENT|ADJUSTMENT|OTHER`, catatan wajib untuk ADJUSTMENT dan OTHER, tautan opsional `order_id`/`case_id`), `stock.transfer`, `stock.setMin`, `stock.listSummary`, `stock.listUnits`, `stock.listMoves`. ADMIN_HDE dapat menulis, LEAD_PBS hanya membaca (`list*`).

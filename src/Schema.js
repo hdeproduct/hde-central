@@ -28,13 +28,13 @@ var SCHEMA = (function () {
     // Columns appended after the original spec (project_name..., vendor_*, qc_method, estimated_arrival, sender_name) mirror the team's PO tracking spreadsheet.
     // ---- transaction ----
     t('T_Order', 'order_id',
-      'order_id order_date customer_id sales_name admin_sales_name po_number sph_number order_source target_delivery order_status priority notes created_by created_at updated_at project_name segment contract_date',
+      'order_id order_date customer_id sales_name admin_sales_name po_number sph_number order_source target_delivery order_status priority notes created_by created_at updated_at project_name segment contract_date pi_number pi_date',
       [['customer_id', 'M_Customer']]),
     t('T_Order_Item', 'item_id',
-      'item_id order_id product_id category_id product_name_snapshot model quantity specification_json assembly_type target_assembly item_status notes created_at updated_at vendor_id vendor_pic vendor_payment_status vendor_stage',
+      'item_id order_id product_id category_id product_name_snapshot model quantity specification_json assembly_type target_assembly item_status notes created_at updated_at vendor_id vendor_pic vendor_payment_status vendor_stage vendor_po_number qty_customer',
       [['order_id', 'T_Order'], ['product_id', 'M_Product'], ['category_id', 'M_Product_Category'], ['vendor_id', 'M_Vendor']]),
     t('T_Unit', 'unit_id',
-      'unit_id item_id order_id serial_number product_id unit_sequence unit_status assembly_status qc_status delivery_status warranty_start warranty_end created_at updated_at',
+      'unit_id item_id order_id serial_number product_id unit_sequence unit_status assembly_status qc_status delivery_status warranty_start warranty_end created_at updated_at location',
       [['item_id', 'T_Order_Item'], ['order_id', 'T_Order'], ['product_id', 'M_Product']]),
     // Office stock, one row per physical unit (serial number). Counts are derived from rows; T_Stock_Move is the append-only history.
     t('T_Stock_Unit', 'stock_id',
@@ -56,7 +56,7 @@ var SCHEMA = (function () {
     t('T_QC_Detail', 'qc_detail_id', 'qc_detail_id qc_id template_item_id item_name_snapshot result measurement_value notes evidence_file_id',
       [['qc_id', 'T_QC'], ['template_item_id', 'M_QC_TEMPLATE_ITEM']]),
     t('T_Delivery', 'delivery_id',
-      'delivery_id order_id delivery_number scheduled_date actual_ship_date courier tracking_number delivery_address delivery_status received_date receiver_name bast_number notes created_at updated_at estimated_arrival sender_name',
+      'delivery_id order_id delivery_number scheduled_date actual_ship_date courier tracking_number delivery_address delivery_status received_date receiver_name bast_number notes created_at updated_at estimated_arrival sender_name route',
       [['order_id', 'T_Order']]),
     t('T_Delivery_Item', 'delivery_item_id', 'delivery_item_id delivery_id unit_id quantity received_status notes',
       [['delivery_id', 'T_Delivery'], ['unit_id', 'T_Unit']]),

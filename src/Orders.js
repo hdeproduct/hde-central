@@ -1,5 +1,5 @@
 var Orders = (function () {
-  var HEADER_FIELDS = ['customer_id', 'order_date', 'sales_name', 'admin_sales_name', 'po_number', 'sph_number', 'order_source', 'target_delivery', 'priority', 'notes', 'project_name', 'segment', 'contract_date'];
+  var HEADER_FIELDS = ['customer_id', 'order_date', 'sales_name', 'admin_sales_name', 'po_number', 'sph_number', 'order_source', 'target_delivery', 'priority', 'notes', 'project_name', 'segment', 'contract_date', 'pi_number', 'pi_date'];
   var SHIPPED = ['ASSIGNED', 'SHIPPED', 'IN_TRANSIT', 'DELIVERED']; // units in an active or finished delivery
 
   function specString(spec, fallback) {
@@ -24,7 +24,16 @@ var Orders = (function () {
     h.priority = oneOf(h.priority || 'NORMAL', ENUM.PRIORITY, 'Prioritas');
     if (h.segment) oneOf(h.segment, ENUM.SEGMENT, 'Segmen');
     if (h.contract_date && !isIsoDate(h.contract_date)) throw new AppError('VALIDATION_ERROR', 'Tanggal kontrak harus berformat YYYY-MM-DD.');
+    if (h.pi_date && !isIsoDate(h.pi_date)) throw new AppError('VALIDATION_ERROR', 'Tanggal PI harus berformat YYYY-MM-DD.');
     return h;
+  }
+
+  /** Another admin saved a newer version since this screen was loaded: refuse instead of overwriting.
+   *  shortcut: updated_at has 1 s resolution, so two saves inside the same second are not told apart; add a version counter if that ever matters. */
+  function assertFresh(row, expected) {
+    if (expected != null && expected !== '' && String(row.updated_at) !== String(expected)) {
+      throw new AppError('CONFLICT', 'Data ini baru saja diubah oleh pengguna lain. Muat ulang halaman untuk melihat perubahan terbaru, lalu ulangi perubahan Anda.', 409);
+    }
   }
 
   /** Vendor-side tracking fields of a PO line. Empty means "not recorded yet"; nothing is defaulted. */
@@ -46,19 +55,24 @@ var Orders = (function () {
     var target = clip(raw.target_assembly, 10);
     if (target && !isIsoDate(target)) throw new AppError('VALIDATION_ERROR', 'Target assembly harus berformat YYYY-MM-DD.');
     var vend = vendorFields(tx, raw);
+    var qty = toPositiveInt(raw.quantity, MAX_QTY_PER_ITEM, 'Quantity');
+    var qtyCustomer = raw.qty_customer == null || raw.qty_customer === '' ? qty : toPositiveInt(raw.qty_customer, qty, 'Jumlah pesanan end user');
     return {
       item_id: orderId + '-I' + pad(seq, 2), order_id: orderId, product_id: prod.product_id, category_id: prod.category_id,
-      product_name_snapshot: prod.product_name, model: prod.model, quantity: toPositiveInt(raw.quantity, MAX_QTY_PER_ITEM, 'Quantity'),
+      product_name_snapshot: prod.product_name, model: prod.model, quantity: qty,
       specification_json: specString(raw.specification, prod.default_specification_json), assembly_type: at, target_assembly: target,
       item_status: 'PENDING', notes: clip(raw.notes, 1000), created_at: createdAt, updated_at: createdAt,
-      vendor_id: vend.vendor_id, vendor_pic: vend.vendor_pic, vendor_payment_status: vend.vendor_payment_status, vendor_stage: vend.vendor_stage
+      vendor_id: vend.vendor_id, vendor_pic: vend.vendor_pic, vendor_payment_status: vend.vendor_payment_status, vendor_stage: vend.vendor_stage,
+      vendor_po_number: clip(raw.vendor_po_number, 100), qty_customer: qtyCustomer
     };
   }
 
-  function create(ctx, p) {
+  function create(ctx, p) { return Db.tx(function (tx) { return createTx(tx, ctx, p); }); }
+
+  function createTx(tx, ctx, p) {
     if (!Array.isArray(p.items) || p.items.length === 0) throw new AppError('VALIDATION_ERROR', 'Order harus memiliki minimal satu item.');
     if (p.items.length > 50) throw new AppError('VALIDATION_ERROR', 'Maksimal 50 item per order.');
-    return Db.tx(function (tx) {
+    {
       var h = cleanHeader(tx, p, null);
       var year = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy');
       var ts = nowIso();
@@ -71,7 +85,7 @@ var Orders = (function () {
       tx.insertMany('T_Order_Item', items);
       tx.insertMany('T_Activity_Log', [auditEntry('T_Order', orderId, 'CREATE', 'order_status', '', 'RECEIVED', 'Order dibuat dengan ' + items.length + ' item', ctx.email)]);
       return { order: order, items: items };
-    });
+    }
   }
 
   function update(ctx, p) {
@@ -80,6 +94,7 @@ var Orders = (function () {
       var before = tx.find('T_Order', p.order_id);
       if (!before) throw new AppError('NOT_FOUND', 'Order tidak ditemukan.', 404);
       if (before.order_status === 'COMPLETED' || before.order_status === 'CANCELLED') throw new AppError('INVALID_STATE', 'Order yang sudah selesai atau dibatalkan tidak dapat diubah.');
+      assertFresh(before, p.expected_updated_at);
       var h = cleanHeader(tx, p, before);
       h.updated_at = nowIso();
       var after = tx.update('T_Order', p.order_id, h).after;
@@ -109,6 +124,7 @@ var Orders = (function () {
       if (!it) throw new AppError('NOT_FOUND', 'Item tidak ditemukan.', 404);
       var order = tx.find('T_Order', it.order_id);
       if (['COMPLETED', 'CANCELLED'].indexOf(order.order_status) >= 0) throw new AppError('INVALID_STATE', 'Order sudah ditutup.');
+      assertFresh(it, p.expected_updated_at);
       var units = tx.list('T_Unit').filter(function (u) { return u.item_id === it.item_id; });
       var patch = {};
       if (p.quantity !== undefined && Number(p.quantity) !== Number(it.quantity)) {
@@ -122,6 +138,9 @@ var Orders = (function () {
       if (p.specification !== undefined) patch.specification_json = specString(p.specification);
       if (p.target_assembly !== undefined) { patch.target_assembly = clip(p.target_assembly, 10); if (patch.target_assembly && !isIsoDate(patch.target_assembly)) throw new AppError('VALIDATION_ERROR', 'Target assembly harus berformat YYYY-MM-DD.'); }
       if (p.notes !== undefined) patch.notes = clip(p.notes, 1000);
+      if (p.vendor_po_number !== undefined) patch.vendor_po_number = clip(p.vendor_po_number, 100);
+      if (p.qty_customer !== undefined) patch.qty_customer = toPositiveInt(p.qty_customer, Number(patch.quantity || it.quantity), 'Jumlah pesanan end user');
+      else if (patch.quantity !== undefined && Number(it.qty_customer) > patch.quantity) patch.qty_customer = patch.quantity;
       ['vendor_id', 'vendor_pic', 'vendor_payment_status', 'vendor_stage'].forEach(function (k) { if (p[k] !== undefined) patch[k] = p[k]; });
       if (Object.keys(patch).some(function (k) { return k.indexOf('vendor_') === 0; })) { var vf = vendorFields(tx, Object.assign({}, it, patch)); Object.keys(vf).forEach(function (k) { if (patch[k] !== undefined) patch[k] = vf[k]; }); }
       if (p.item_status !== undefined) {
@@ -148,9 +167,14 @@ var Orders = (function () {
   function updateStatus(ctx, p) {
     requireFields(p, ['order_id', 'status']);
     oneOf(p.status, ENUM.ORDER_STATUS, 'Status');
-    return Db.tx(function (tx) {
+    return Db.tx(function (tx) { return setStatusTx(tx, ctx, p); });
+  }
+
+  function setStatusTx(tx, ctx, p) {
+    {
       var o = tx.find('T_Order', p.order_id);
       if (!o) throw new AppError('NOT_FOUND', 'Order tidak ditemukan.', 404);
+      assertFresh(o, p.expected_updated_at);
       var from = o.order_status, to = p.status, reason = clip(p.reason, 500);
       var allowed = from === 'ON_HOLD' ? (previousStatusBeforeHold(tx, o.order_id) === to) : canTransition(from, to);
       if (!allowed) throw new AppError('INVALID_STATE', 'Perubahan status ' + from + ' ke ' + to + ' tidak diizinkan.');
@@ -160,17 +184,17 @@ var Orders = (function () {
       if (to === 'CONFIRMED') note = 'Unit dibuat: ' + Units.generateTx(tx, o, ctx.email);
       if (to === 'CANCELLED') {
         if (units.some(function (u) { return SHIPPED.indexOf(u.delivery_status) >= 0; })) throw new AppError('INVALID_STATE', 'Order tidak dapat dibatalkan: sebagian unit masuk pengiriman atau sudah dikirim.');
-        units.forEach(function (u) { tx.update('T_Unit', u.unit_id, { unit_status: 'CANCELLED', updated_at: nowIso() }); });
+        units.filter(function (u) { return u.unit_status !== 'STOCKED'; }).forEach(function (u) { tx.update('T_Unit', u.unit_id, { unit_status: 'CANCELLED', updated_at: nowIso() }); });
         tx.list('T_Order_Item').filter(function (i) { return i.order_id === o.order_id; }).forEach(function (i) { tx.update('T_Order_Item', i.item_id, { item_status: 'CANCELLED', updated_at: nowIso() }); });
       }
       if (to === 'COMPLETED') {
-        var live = units.filter(function (u) { return u.unit_status !== 'CANCELLED'; });
+        var live = units.filter(function (u) { return u.unit_status !== 'CANCELLED' && u.unit_status !== 'STOCKED'; });
         if (!live.length || live.some(function (u) { return u.delivery_status !== 'DELIVERED'; })) throw new AppError('INVALID_STATE', 'Order selesai hanya jika semua unit sudah DELIVERED dan diterima customer.');
       }
       var after = tx.update('T_Order', o.order_id, { order_status: to, updated_at: nowIso() }).after;
       tx.insert('T_Activity_Log', auditEntry('T_Order', o.order_id, 'STATUS_CHANGE', 'order_status', from, to, note, ctx.email));
       return after;
-    });
+    }
   }
 
   function list(ctx, p) {
@@ -209,5 +233,5 @@ var Orders = (function () {
     }
   }
 
-  return { startIfConfirmedTx: startIfConfirmedTx, create: create, update: update, addItem: addItem, updateItem: updateItem, updateStatus: updateStatus, list: list, getDetail: getDetail };
+  return { startIfConfirmedTx: startIfConfirmedTx, cleanItem: cleanItem, createTx: createTx, setStatusTx: setStatusTx, create: create, update: update, addItem: addItem, updateItem: updateItem, updateStatus: updateStatus, list: list, getDetail: getDetail };
 })();

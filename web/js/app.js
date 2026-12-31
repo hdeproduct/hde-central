@@ -5,12 +5,13 @@
   // Menu visibility is convenience only; the backend enforces every permission.
   var NAV = [
     { id: 'dashboard', label: 'Dashboard' },
-    { group: 'Operasional', id: 'orders', label: 'Order' }, { id: 'tracking', label: 'Tracking PO' }, { id: 'units', label: 'Unit & SN' }, { id: 'stock', label: 'Stok' },
+    { group: 'Operasional', id: 'po', label: 'PO' }, { id: 'orders', label: 'Order' }, { id: 'tracking', label: 'Tracking PO' }, { id: 'units', label: 'Unit & SN' }, { id: 'stock', label: 'Stok' },
     { id: 'assembly', label: 'Assembly' }, { id: 'qc', label: 'Quality Control' }, { id: 'delivery', label: 'Delivery' },
     { group: 'Purna jual', id: 'aftersales', label: 'After-Sales' }, { id: 'warranty', label: 'Garansi' },
     { group: 'Data', id: 'master', label: 'Master Data' }, { id: 'reports', label: 'Laporan' }, { id: 'guide', label: 'Panduan Pengisian' },
     { group: 'Administrasi', id: 'users', label: 'Pengguna', roles: ['SUPER_ADMIN'] }, { id: 'setup', label: 'Setup Sistem', roles: ['SUPER_ADMIN'] }
   ];
+  ICONS.po = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>';
   ICONS.tracking = '<path d="M3 5h18M3 12h18M3 19h18"/><path d="M8 3v4M8 10v4M8 17v4"/>';
   ICONS.stock = '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>';
   ICONS.guide = '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h6"/>';
@@ -20,7 +21,7 @@
   ICONS.close = '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>';
   ICONS.pin = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>';
   function icon(id) { return '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[id] || '') + '</svg>'; }
-  var PIN_KEY = 'hde_central_sidebar_pinned', MOBILE_NAV = ['dashboard', 'orders', 'assembly', 'delivery'];
+  var PIN_KEY = 'hde_central_sidebar_pinned', MOBILE_NAV = ['dashboard', 'po', 'assembly', 'delivery'];
   function pinned() { try { return localStorage.getItem(PIN_KEY) === '1'; } catch (e) { return false; } }
   var root = document.getElementById('app');
 

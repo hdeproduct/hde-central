@@ -4,7 +4,7 @@ var Dashboard = (function () {
 
   function summary(ctx, p) {
     var today = todayIso(), soon = (function () { var c = Db.find('M_Configuration', 'warranty.expiring_soon_days'), n = c ? Number(c.config_value) : NaN; return isFinite(n) && n >= 0 ? n : 30; })();
-    var orders = Db.list('T_Order'), units = Db.list('T_Unit').filter(function (u) { return u.unit_status !== 'CANCELLED'; });
+    var orders = Db.list('T_Order'), units = Db.list('T_Unit').filter(function (u) { return u.unit_status !== 'CANCELLED' && u.unit_status !== 'STOCKED'; });
     var asm = Db.list('T_Assembly'), qcs = Db.list('T_QC'), dlv = Db.list('T_Delivery'), cases = Db.list('T_AfterSales'), war = Db.list('T_Warranty');
     var asmOpen = ['SCHEDULED', 'IN_PROGRESS', 'ON_HOLD'];
 

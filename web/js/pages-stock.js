@@ -26,6 +26,8 @@
     return sns;
   }
 
+  H.readSerials = readSerials; // shared with the PO page
+
   function receiveDialog(done, productId) {
     products().then(function (rows) {
       if (!rows.length) { H.toast('Tambahkan Produk di Master Data terlebih dahulu.', 'bad'); return; }
